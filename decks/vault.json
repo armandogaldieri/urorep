@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "kdf": "PBKDF2-SHA256",
+  "iter": 310000,
+  "salt": "NXT8g4ZN0jm2EKyKPGns8A==",
+  "manifest": "enc/c4a568336855467b4663.bin"
+}
