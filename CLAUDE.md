@@ -45,6 +45,15 @@ Ogni mazzo ha anche delle schede: compaiono nella sezione **Schede** dell'app e,
 
 I progressi sono salvati per `deckId:cardId`. **Non cambiare mai `id` di mazzi e carte già pubblicati**: se si rigenera o corregge un mazzo, mantieni gli id esistenti e usa id nuovi solo per le carte nuove. Convenzione: id del mazzo in kebab-case (es. `eau-bph-2025`), id carte `c1`, `c2`, … progressivi nel mazzo (non per lezione).
 
+## Dubbi segnalati dall'utente
+
+Durante i quiz l'utente può toccare la bandierina e segnalare un dubbio su una domanda (salvato nei suoi progressi e nel suo Gist, campo `doubts`). Quando chiede di ricontrollarli, incolla in chat il testo di *Impostazioni → Dubbi sulle domande → Copia per Claude*: ogni voce ha `[deckId:cardId]`, domanda, risposta e il suo dubbio.
+
+1. Per ogni voce apri la carta in `decks-src/<deckId>.json` e ricontrolla nel PDF originale (pagina/sezione in `ref`). Se il PDF non è disponibile in questa sessione, chiedilo.
+2. Rispondi voce per voce: il dubbio è fondato o no, con la citazione o il dato del documento. Discutine con l'utente prima di cambiare qualcosa.
+3. Se la carta va corretta: modifica testo/opzioni/`explain` **mantenendo lo stesso `id`**, poi format → validate → `vault.mjs encrypt` → commit e push (con conferma), come per un mazzo nuovo.
+4. Ricorda all'utente di segnare il dubbio come *Risolto* (o eliminarlo) nell'app: Claude non può modificare i suoi progressi.
+
 ## Formato del mazzo
 
 ```json

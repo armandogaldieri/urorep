@@ -56,6 +56,7 @@ function emptyState() {
     xp: {},          // deviceId -> { "YYYY-MM-DD": xp }
     lessons: {},     // "deckId/lessonId" -> { done: ts, best: 0..100, t }
     prefs: { goal: 30, reviewSize: 20, peek: 'always', t: 0 },
+    doubts: {},      // "deckId:cardId" -> { note, ts, done, t } oppure { del: true, t } se eliminato
   };
 }
 
@@ -123,6 +124,31 @@ export function streakInfo() {
   return { current, best: Math.max(best, current), doneToday };
 }
 
+// ---------- Dubbi segnalati sulle domande ----------
+export function doubtList() {
+  return Object.entries(state.doubts || {}).filter(([, d]) => d && !d.del).map(([key, d]) => ({ key, ...d }));
+}
+export function getDoubt(key) {
+  const d = state.doubts?.[key];
+  return d && !d.del ? d : null;
+}
+export function setDoubt(key, note) {
+  const now = Date.now();
+  const prev = getDoubt(key);
+  state.doubts[key] = { note: String(note || '').trim(), ts: prev?.ts || now, done: false, t: now };
+  save();
+}
+export function setDoubtDone(key, done) {
+  const d = getDoubt(key);
+  if (!d) return;
+  state.doubts[key] = { ...d, done: !!done, t: Date.now() };
+  save();
+}
+export function removeDoubt(key) {
+  state.doubts[key] = { del: true, t: Date.now() };
+  save();
+}
+
 // ---------- Mazzi importati a mano (sincronizzati anche loro) ----------
 // { decks: { id: { deck, t } }, removed: { id: t } }
 export let imported = read(DECKS_KEY, { decks: {}, removed: {} });
@@ -178,6 +204,10 @@ export function mergeState(a, b) {
       best: Math.max(x.best || 0, y.best || 0),
       t: Math.max(x.t || 0, y.t || 0),
     };
+  }
+  for (const k of new Set([...Object.keys(a.doubts || {}), ...Object.keys(b.doubts || {})])) {
+    const x = a.doubts?.[k], y = b.doubts?.[k];
+    out.doubts[k] = !x ? y : !y ? x : (y.t || 0) > (x.t || 0) ? y : x;
   }
   const pa = a.prefs || {}, pb = b.prefs || {};
   out.prefs = Object.assign(emptyState().prefs, (pb.t || 0) > (pa.t || 0) ? pb : pa);

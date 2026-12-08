@@ -8,7 +8,8 @@ Ripasso a flashcard dei tuoi documenti di studio, in stile app di lingue: lezion
 2. **Lezioni**: ogni argomento è un percorso di lezioni da 8–12 esercizi (flashcard, scelta multipla, vero/falso, completamento). Le domande sbagliate tornano finché non le indovini.
 3. **Ripasso**: dopo una lezione le carte tornano nel riquadro *Ripasso* quando stai per dimenticarle.
 4. **Schede**: la sezione *Schede* raccoglie tabelle, punti chiave e figure di ogni documento, divise per lezione. Dopo ogni risposta compare il *mini ripasso* con la scheda collegata alla domanda (in *Impostazioni* puoi scegliere: sempre, solo se sbagli, a richiesta).
-5. **Sincronizzazione**: in *Impostazioni → Sincronizzazione* incolla un codice GitHub con il solo permesso `gist`; usa lo stesso codice su telefono e computer.
+5. **Dubbi**: se una domanda non ti convince, tocca la bandierina in alto durante il quiz e scrivi il dubbio. In *Impostazioni → Dubbi sulle domande* li ritrovi tutti: tocca *Copia per Claude*, incolla il testo nella chat e Claude li ricontrolla sul documento.
+6. **Sincronizzazione**: in *Impostazioni → Sincronizzazione* incolla un codice GitHub con il solo permesso `gist`; usa lo stesso codice su telefono e computer.
 
 ## Accesso con password
 

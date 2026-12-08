@@ -2,7 +2,7 @@ import * as store from './store.js';
 import { schedule, nextInterval, formatInterval } from './srs.js';
 import * as sync from './sync.js';
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -13,6 +13,7 @@ let sheet = null;
 let installPrompt = null;
 let syncStatus = { busy: false, error: null };
 let zoom = null;
+let doubtSheet = null; // { key } quando è aperto il foglio "Segnala un dubbio"
 // contenuti cifrati (decks/vault.json): chiave ricavata dalla password, salvata solo sul dispositivo
 let vault = null, vaultKey = null, manifest = null, unlock = { busy: false, error: null };
 let locked = !!store.local.vaultSeen && !store.local.vaultKey;
@@ -42,6 +43,8 @@ const I = {
   image: ic('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m20.5 16-5-5-8 8.5"/>'),
   down: ic('M6 9l6 6 6-6'),
   next: ic('M9 6l6 6-6 6'),
+  flag: ic('M5.5 21V4M5.5 4.5h11l-2 4 2 4h-11'),
+  copy: ic('<rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5V6a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/>'),
 };
 
 // ---------------------------------------------------------------- utilità
@@ -51,7 +54,9 @@ const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { co
 const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9%]+/g, ' ').trim();
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const hue = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
+// Colore per argomento: tonalità calde/verdi che stanno bene col giallo (niente blu/viola).
+const HUES = [28, 152, 192, 345, 172, 8, 120];
+const hue = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 997; return HUES[h % HUES.length]; };
 
 let toastTimer;
 function toast(msg) {
@@ -291,6 +296,94 @@ function topics() {
 
 const allItems = () => topics().flatMap((t) => t.items);
 const isSeen = (it) => !!store.state.cards[it.key];
+const findItem = (key) => allItems().find((it) => it.key === key) || null;
+
+// ---------------------------------------------------------------- dubbi sulle domande
+const plain = (s) => String(s ?? '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\s*\n\s*/g, ' ').trim();
+function cardQuestion(c) {
+  if (c.type === 'mcq') return c.question;
+  if (c.type === 'truefalse') return c.statement;
+  if (c.type === 'flashcard') return c.front;
+  if (c.type === 'cloze') { const z = parseCloze(c.text); return `${z.before}____${z.after}`; }
+  return '';
+}
+function cardAnswer(c) {
+  if (c.type === 'mcq') return c.options[c.answer];
+  if (c.type === 'truefalse') return c.answer ? 'Vero' : 'Falso';
+  if (c.type === 'flashcard') return c.back;
+  if (c.type === 'cloze') return parseCloze(c.text).answer;
+  return '';
+}
+function openDoubt(key) { doubtSheet = { key }; render(); }
+function renderDoubtSheet() {
+  const it = findItem(doubtSheet.key);
+  const d = store.getDoubt(doubtSheet.key);
+  return `<div class="sheet-backdrop" data-action="doubt-close"></div>
+  <div class="sheet doubt-sheet" role="dialog" aria-label="Segnala un dubbio">
+    <div class="sheet-grip"></div>
+    <div class="eyebrow">${d ? 'Dubbio segnalato' : 'Segnala un dubbio'}</div>
+    ${it ? `<p class="doubt-q small">${fmt(cardQuestion(it.card))}</p>` : ''}
+    <label class="row-label" for="doubt-text">Cosa non ti convince?</label>
+    <textarea id="doubt-text" class="text-input doubt-text" rows="4" placeholder="Es. la risposta mi sembra diversa da quella del documento, la domanda è ambigua…">${esc(d?.note || '')}</textarea>
+    <p class="muted small">Lo ritrovi in <b>Impostazioni → Dubbi sulle domande</b>, pronto da mandare a Claude.</p>
+    <button class="btn primary block" data-action="doubt-save">${d ? 'Aggiorna dubbio' : 'Salva dubbio'}</button>
+    <div class="btn-row center">
+      <button class="link" data-action="doubt-close">Annulla</button>
+      ${d ? '<button class="link danger" data-action="doubt-remove">Elimina dubbio</button>' : ''}
+    </div>
+  </div>`;
+}
+function doubtsText(list) {
+  const lines = [`Dubbi urorep: ${plural(list.length, 'domanda', 'domande')} (${new Date().toLocaleDateString('it-IT')})`, ''];
+  list.forEach((d, i) => {
+    const it = findItem(d.key);
+    lines.push(`${i + 1}. [${d.key}]${it ? ` ${it.deck.title} · ${it.lesson.title}${it.card.ref ? ` (${it.card.ref})` : ''}` : ' (carta non più presente)'}`);
+    if (it) {
+      lines.push(`D: ${plain(cardQuestion(it.card))}`);
+      lines.push(`R: ${plain(cardAnswer(it.card))}`);
+    }
+    lines.push(`Dubbio: ${d.note ? plain(d.note) : '(nessuna nota)'}`, '');
+  });
+  return lines.join('\n').trim();
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const ta = Object.assign(document.createElement('textarea'), { value: text });
+  ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  ta.remove();
+  return ok;
+}
+function renderDoubts() {
+  const all = store.doubtList().sort((a, b) => b.ts - a.ts);
+  const open = all.filter((d) => !d.done), done = all.filter((d) => d.done);
+  const item = (d) => {
+    const it = findItem(d.key);
+    return `<li class="doubt-item ${d.done ? 'done' : ''}">
+      <div class="doubt-src">${it ? `${esc(it.deck.title)} · ${esc(it.lesson.title)}` : esc(d.key)} · ${new Date(d.ts).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}</div>
+      ${it ? `<div class="doubt-q">${fmt(cardQuestion(it.card))}</div><div class="doubt-a">Risposta: <b>${fmt(cardAnswer(it.card))}</b></div>` : '<div class="doubt-q muted">Questa carta non è più nei quiz.</div>'}
+      <div class="doubt-note">${d.note ? fmt(d.note) : '<span class="muted">Nessuna nota</span>'}</div>
+      <div class="doubt-actions">
+        <button class="link" data-action="doubt-edit" data-key="${esc(d.key)}">Modifica</button>
+        <button class="link" data-action="doubt-done" data-key="${esc(d.key)}" data-v="${d.done ? '' : '1'}">${d.done ? 'Riapri' : 'Risolto'}</button>
+        <button class="link danger" data-action="doubt-delete" data-key="${esc(d.key)}">Elimina</button>
+      </div>
+    </li>`;
+  };
+  return `${backBar('Dubbi sulle domande')}
+  <main class="screen">
+    ${all.length ? '' : `<div class="card center"><div class="empty-icon">${I.flag}</div><p><b>Nessun dubbio segnalato</b></p><p class="muted small">Durante un quiz tocca la bandierina in alto per segnalare una domanda che non ti convince.</p></div>`}
+    ${open.length ? `<section class="card">
+      <p class="small">Quando vuoi che Claude li ricontrolli, tocca <b>Copia per Claude</b> e incolla il testo nella chat.</p>
+      <button class="btn primary block" data-action="doubts-copy">${I.copy}Copia per Claude (${open.length})</button>
+    </section>
+    <h2 class="section-title">Da chiarire</h2>
+    <ul class="doubt-list">${open.map(item).join('')}</ul>` : ''}
+    ${done.length ? `<h2 class="section-title">Risolti</h2><ul class="doubt-list">${done.map(item).join('')}</ul>` : ''}
+  </main>`;
+}
 function dueItems(items) {
   const now = Date.now();
   return items.filter((it) => { const c = store.state.cards[it.key]; return c && c.due <= now; });
@@ -802,6 +895,7 @@ function renderSession() {
     <header class="s-top">
       <button class="icon-btn" data-action="quit" aria-label="Esci">${I.close}</button>
       <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div class="bar-fill" style="width:${pct}%"></div></div>
+      <button class="icon-btn flag-btn ${store.getDoubt(it.key) ? 'on' : ''}" data-action="doubt" aria-label="Segnala un dubbio su questa domanda" title="Segnala un dubbio">${I.flag}</button>
       ${s.combo >= 3 ? `<span class="combo">${I.flame}${s.combo}</span>` : `<span class="combo ghost"></span>`}
     </header>
     <main class="s-body">
@@ -925,6 +1019,15 @@ function renderSettings() {
       <label class="switch-row"><span>Vibrazione</span><input type="checkbox" data-change="haptics" ${store.local.haptics ? 'checked' : ''}><i></i></label>
     </section>
 
+    ${(() => {
+      const ds = store.doubtList(), n = ds.filter((d) => !d.done).length;
+      return `<section class="card">
+      <div class="card-title">${I.flag}<span>Dubbi sulle domande</span></div>
+      <p class="small muted">${ds.length ? `${plural(n, 'dubbio da chiarire', 'dubbi da chiarire')}${ds.length > n ? `, ${ds.length - n} risolti` : ''}.` : 'Durante un quiz tocca la bandierina in alto per segnalare una domanda che non ti convince.'}</p>
+      ${ds.length ? '<button class="btn ghost sm" data-action="nav-doubts">Vedi i dubbi</button>' : ''}
+    </section>`;
+    })()}
+
     <section class="card">
       <div class="card-title">${I.sync}<span>Sincronizzazione</span></div>
       ${sync.isConfigured() ? `
@@ -997,11 +1100,14 @@ function render() {
   else if (route.name === 'note') html = renderNote();
   else if (route.name === 'stats') html = renderStats();
   else if (route.name === 'settings') html = renderSettings();
+  else if (route.name === 'doubts') html = renderDoubts();
   else html = renderHome();
+  if (doubtSheet) html += renderDoubtSheet();
   if (zoom) html += renderZoom();
   $app.innerHTML = html;
   $app.classList.toggle('in-session', !!session);
   document.body.classList.toggle('no-scroll', !!zoom);
+  if (doubtSheet) { document.getElementById('doubt-text')?.focus({ preventScroll: true }); return; }
   const input = document.getElementById('cloze-input');
   if (input && !input.disabled) input.focus({ preventScroll: true });
   const nextBtn = document.getElementById('next-btn');
@@ -1014,7 +1120,7 @@ function render() {
   }
 }
 
-function go(r) { route = r; sheet = null; render(); window.scrollTo(0, 0); }
+function go(r) { route = r; sheet = null; doubtSheet = null; render(); window.scrollTo(0, 0); }
 
 // ---------------------------------------------------------------- azioni
 async function backgroundSync() {
@@ -1070,10 +1176,32 @@ const actions = {
   peek: (el) => { store.setPref('peek', el.dataset.v); render(); backgroundSync(); },
   lock: () => { if (confirm('Dimenticare la password su questo dispositivo? Per rientrare dovrai inserirla di nuovo.')) { lockDevice(); route = { name: 'home' }; render(); } },
   grade: (el) => grade(Number(el.dataset.g)),
-  quit: () => {
-    if (session.doneCount === 0 || confirm('Vuoi uscire? Le risposte già date restano salvate.')) { session = null; render(); backgroundSync(); }
+  doubt: () => openDoubt(session.queue[session.pos].key),
+  'doubt-edit': (el) => openDoubt(el.dataset.key),
+  'doubt-close': () => { doubtSheet = null; render(); },
+  'doubt-save': () => {
+    const note = document.getElementById('doubt-text')?.value || '';
+    const had = !!store.getDoubt(doubtSheet.key);
+    store.setDoubt(doubtSheet.key, note);
+    doubtSheet = null;
+    toast(had ? 'Dubbio aggiornato' : 'Dubbio salvato');
+    render(); backgroundSync();
   },
-  'summary-done': () => { session = null; render(); window.scrollTo(0, 0); },
+  'doubt-remove': () => {
+    if (!confirm('Eliminare questo dubbio?')) return;
+    store.removeDoubt(doubtSheet.key); doubtSheet = null; render(); backgroundSync();
+  },
+  'doubt-done': (el) => { store.setDoubtDone(el.dataset.key, !!el.dataset.v); render(); backgroundSync(); },
+  'doubt-delete': (el) => { if (confirm('Eliminare questo dubbio?')) { store.removeDoubt(el.dataset.key); render(); backgroundSync(); } },
+  'nav-doubts': () => go({ name: 'doubts', back: { ...route } }),
+  'doubts-copy': async () => {
+    const list = store.doubtList().filter((d) => !d.done).sort((a, b) => a.ts - b.ts);
+    toast(await copyText(doubtsText(list)) ? 'Copiato: incollalo nella chat con Claude' : 'Copia non riuscita');
+  },
+  quit: () => {
+    if (session.doneCount === 0 || confirm('Vuoi uscire? Le risposte già date restano salvate.')) { session = null; doubtSheet = null; render(); backgroundSync(); }
+  },
+  'summary-done': () => { session = null; doubtSheet = null; render(); window.scrollTo(0, 0); },
   goal: (el) => { store.setPref('goal', Number(el.dataset.v)); render(); backgroundSync(); },
   'review-size': (el) => { store.setPref('reviewSize', Number(el.dataset.v)); render(); backgroundSync(); },
   'sync-on': async () => {
@@ -1169,6 +1297,7 @@ $app.addEventListener('input', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (zoom) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); zoom = null; render(); } return; }
+  if (doubtSheet) { if (e.key === 'Escape') { e.preventDefault(); doubtSheet = null; render(); } return; }
   if (!session) return;
   const s = session;
   if (e.key === 'Enter') {
