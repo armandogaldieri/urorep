@@ -9,10 +9,9 @@ Note di passaggio tra sessioni. Leggile all'inizio di ogni sessione e aggiornale
 
 ## Da fare
 
-### 1. Pubblicare su `main`
-Il ramo `main-c1qbt0` contiene la versione 1.5.0 (Schede come i quiz + swipe) non ancora su `main`. L'utente deve confermare prima del push su `main`.
+### 1. Pubblicare su `main` — FATTO il 10/12/2026
 
-### 2. Correzioni da dubbi (in attesa del sì dell'utente)
+### 2. Correzioni da dubbi — FATTE il 10/12/2026 (spiegazioni arricchite, stessi id)
 Verificate sul testo EAU Prostate Cancer (uroweb.org, capitoli "diagnostic-evaluation" e "treatment"). Le carte sono corrette ma vanno arricchite; mantenere gli stessi id.
 - `eau-prostata-2026:c35` (augmented prophylaxis): aggiungere in `explain` che negli RCT gli schemi erano fluorochinolone + aminoglicoside (4 RCT) o + cefalosporina (1 RCT); in Europa i fluorochinoloni vanno evitati (forte, motivi regolatori); per l'augmented senza fluorochinoloni "no standard combination has been established". Prima opzione resta la profilassi mirata su tampone rettale/coprocoltura. (§5.6.4)
 - `c31` (via transperineale): aggiungere che è raccomandazione forte nonostante prove a bassa certezza. (§5.6.4)
