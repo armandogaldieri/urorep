@@ -2,7 +2,7 @@ import * as store from './store.js';
 import { schedule, nextInterval, formatInterval } from './srs.js';
 import * as sync from './sync.js';
 
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -280,18 +280,24 @@ function allDecks() {
 
 const ck = (deck, card) => `${deck.id}:${card.id}`;
 
+const CATS = ['Anatomia', 'Linee guida', 'Chirurgia'];
+const catOf = (d) => (typeof d.category === 'string' && d.category.trim()) || 'Altro';
+const tkey = (d) => `${catOf(d)} › ${d.topic}`;
+
 function topics() {
   const m = new Map();
   for (const d of allDecks()) {
-    const t = m.get(d.topic) || { name: d.topic, decks: [], lessons: [], items: [] };
+    const k = tkey(d);
+    const t = m.get(k) || { key: k, name: d.topic, cat: catOf(d), decks: [], lessons: [], items: [] };
     t.decks.push(d);
+    if (typeof d.topicOrder === 'number') t.order = Math.min(t.order ?? Infinity, d.topicOrder);
     for (const l of d.lessons) {
       t.lessons.push({ deck: d, lesson: l, key: `${d.id}/${l.id}` });
       for (const c of l.cards) t.items.push({ deck: d, lesson: l, card: c, key: ck(d, c) });
     }
-    m.set(d.topic, t);
+    m.set(k, t);
   }
-  return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'it'));
+  return [...m.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name, 'it'));
 }
 
 const allItems = () => topics().flatMap((t) => t.items);
@@ -419,14 +425,14 @@ function startLesson(key, practice) {
 }
 
 function startReview(topicName) {
-  const pool = topicName ? topics().find((t) => t.name === topicName)?.items || [] : allItems();
+  const pool = topicName ? topics().find((t) => t.key === topicName)?.items || [] : allItems();
   const due = dueItems(pool).sort((a, b) => store.state.cards[a.key].due - store.state.cards[b.key].due);
   if (!due.length) { toast('Niente da ripassare: sei in pari!'); return; }
   begin({ mode: 'review', title: 'Ripasso', items: shuffle(due.slice(0, store.state.prefs.reviewSize)) });
 }
 
 function startExtra(topicName) {
-  const pool = (topicName ? topics().find((t) => t.name === topicName)?.items || [] : allItems()).filter(isSeen);
+  const pool = (topicName ? topics().find((t) => t.key === topicName)?.items || [] : allItems()).filter(isSeen);
   if (!pool.length) { toast('Prima completa almeno una lezione.'); return; }
   begin({ mode: 'practice', title: 'Allenamento extra', items: shuffle(pool).slice(0, 10) });
 }
@@ -558,11 +564,11 @@ function backBar(title) {
 
 // ---------------------------------------------------------------- render: schede
 function renderNotes() {
-  const ts = topics().filter((t) => !route.topic || t.name === route.topic);
+  const ts = topics().filter((t) => !route.topic || t.key === route.topic);
   const groups = ts.map((t) => {
     const decks = t.decks.filter((d) => sheetsOf(d).length);
     if (!decks.length) return '';
-    return `<h2 class="section-title">${esc(t.name)}</h2>` + decks.map((d) => {
+    return `<h2 class="section-title">${esc(t.cat)} · ${esc(t.name)}</h2>` + decks.map((d) => {
       const byLesson = new Map();
       for (const r of sheetsOf(d)) {
         const k = r.lesson || '';
@@ -581,7 +587,7 @@ function renderNotes() {
     }).join('');
   }).join('');
 
-  return `${route.back ? backBar(route.topic ? `Schede · ${route.topic}` : 'Schede') : topbar()}
+  return `${route.back ? backBar(route.topic ? `Schede · ${route.topic.split(' › ').pop()}` : 'Schede') : topbar()}
   <main class="screen">
     ${route.back ? '' : `<h2 class="section-title first">Schede di ripasso</h2>`}
     <p class="muted small intro">Tabelle, punti chiave e figure dei documenti, divise per lezione. Le stesse schede compaiono come mini ripasso dopo le domande collegate.</p>
@@ -689,18 +695,23 @@ function renderHome() {
   const seen = ts.flatMap((t) => t.items).filter(isSeen).length;
   const goalMsg = today >= goal ? 'Obiettivo raggiunto, ottimo lavoro!' : today === 0 ? (st.current ? `Studia oggi per non perdere la serie di ${st.current} giorni.` : 'Inizia una lezione per avviare la tua serie.') : `Ancora ${goal - today} XP per l'obiettivo.`;
 
-  const topicCards = ts.map((t) => {
+  const ui = uiState();
+  const cats = [...CATS, ...[...new Set(ts.map((t) => t.cat))].filter((c) => !CATS.includes(c))];
+  const cat = cats.includes(ui.cat) ? ui.cat : (cats.find((c) => ts.some((t) => t.cat === c)) || cats[0]);
+  const inCat = ts.filter((t) => t.cat === cat);
+  const cur = inCat.find((t) => t.key === ui.topic[cat]) || inCat[0];
+  const catTabs = cats.map((c) => {
+    const dc = dueItems(ts.filter((t) => t.cat === c).flatMap((t) => t.items)).length;
+    return `<button class="cat-tab${c === cat ? ' on' : ''}" data-action="cat" data-cat="${esc(c)}">${esc(c)}${dc ? `<i>${dc}</i>` : ''}</button>`;
+  }).join('');
+  const topicCards = inCat.map((t) => {
     const total = t.items.length, s = t.items.filter(isSeen).length, d = dueItems(t.items).length;
     const pct = total ? Math.round((s / total) * 100) : 0;
-    const h = hue(t.name);
-    return `<button class="topic-card" data-action="topic" data-topic="${esc(t.name)}" style="--h:${h}">
+    return `<button class="topic-chip${t === cur ? ' on' : ''}" data-action="topic" data-topic="${esc(t.key)}" style="--h:${hue(t.name)}">
       <span class="topic-badge">${esc(t.name.trim().charAt(0).toUpperCase())}</span>
-      <span class="topic-body">
-        <span class="topic-name">${esc(t.name)}</span>
-        <span class="topic-meta">${plural(t.lessons.length, 'lezione', 'lezioni')} · ${plural(t.decks.length, 'documento', 'documenti')}${d ? ` · <b class="due">${d} da ripassare</b>` : ''}</span>
-        <span class="mini-bar"><span style="width:${pct}%"></span></span>
-      </span>
-      <span class="topic-pct">${pct}%</span>
+      <span class="topic-name">${esc(t.name)}</span>
+      <span class="topic-meta">${plural(t.lessons.length, 'lezione', 'lezioni')}${d ? ` · <b class="due">${d}</b>` : ''}</span>
+      <span class="mini-bar"><span style="width:${pct}%"></span></span>
     </button>`;
   }).join('');
 
@@ -725,23 +736,28 @@ function renderHome() {
       ${due ? `<button class="btn primary sm" data-action="review">Ripassa</button>` : seen ? `<button class="btn ghost sm" data-action="extra">${I.dumbbell}Extra</button>` : ''}
     </section>
 
-    <h2 class="section-title">Argomenti</h2>
-    ${ts.length ? `<div class="topic-list">${topicCards}</div>` : `
+    <div class="cat-tabs" role="tablist">${catTabs}</div>
+    ${inCat.length ? `<div class="topic-scroll">${topicCards}</div>${topicPath(cur)}` : `
       <div class="card empty">
         <div class="empty-icon">${I.book}</div>
-        <p><b>Nessun argomento ancora.</b></p>
+        <p><b>Ancora niente in ${esc(cat)}.</b></p>
         <p class="muted small">Manda i tuoi PDF a Claude: preparerà i quiz e li troverai qui. Puoi anche importare un file di quiz da Impostazioni.</p>
       </div>`}
   </main>
-  ${nav('home')}`;
+  ${nav('home')}
+  ${sheet ? renderSheet() : ''}`;
 }
 
 // ---------------------------------------------------------------- render: argomento
 const OFFSETS = [0, 52, 78, 52, 0, -52, -78, -52];
 
-function renderTopic() {
-  const t = topics().find((x) => x.name === route.topic);
-  if (!t) { route = { name: 'home' }; return renderHome(); }
+const UI_KEY = 'urorep.ui';
+function uiState() {
+  try { const u = JSON.parse(localStorage.getItem(UI_KEY)) || {}; return { cat: u.cat, topic: u.topic || {} }; } catch { return { topic: {} }; }
+}
+function setUi(fn) { const u = uiState(); fn(u); localStorage.setItem(UI_KEY, JSON.stringify(u)); }
+
+function topicPath(t) {
   const due = dueItems(t.items).length;
   const seen = t.items.filter(isSeen).length;
   const firstTodo = t.lessons.find((l) => !store.state.lessons[l.key]?.done);
@@ -759,24 +775,16 @@ function renderTopic() {
       </div>`;
     }).join('');
     const ns = sheetsOf(d).length;
-    return `<div class="doc-head">${I.book}<span>${esc(d.title)}</span>${ns ? `<button class="doc-notes" data-action="notes-topic" data-topic="${esc(t.name)}">${I.notes}${ns} schede</button>` : ''}</div><div class="path">${nodes}</div>`;
+    return `<div class="doc-head">${I.book}<span>${esc(d.title)}</span>${ns ? `<button class="doc-notes" data-action="notes-topic" data-topic="${esc(t.key)}">${I.notes}${ns} schede</button>` : ''}</div><div class="path">${nodes}</div>`;
   }).join('');
-
-  return `<header class="topbar">
-    <button class="icon-btn" data-action="nav" data-to="home" aria-label="Indietro">${I.back}</button>
-    <h1 class="topbar-title">${esc(t.name)}</h1>
-    <span class="spacer"></span>
-  </header>
-  <main class="screen" style="--h:${hue(t.name)}">
+  return `<div style="--h:${hue(t.name)}">
     <section class="card topic-hero">
-      <div><div class="eyebrow">Avanzamento</div><div class="goal-value">${seen} / ${t.items.length} carte</div>
+      <div><div class="eyebrow">${esc(t.name)}</div><div class="goal-value">${seen} / ${t.items.length} carte</div>
       <div class="muted small">${plural(t.lessons.filter((l) => store.state.lessons[l.key]?.done).length, 'lezione completata', 'lezioni completate')} su ${t.lessons.length}</div></div>
-      ${due ? `<button class="btn primary sm" data-action="review" data-topic="${esc(t.name)}">Ripassa ${due}</button>` : seen ? `<button class="btn ghost sm" data-action="extra" data-topic="${esc(t.name)}">${I.dumbbell}Extra</button>` : ''}
+      ${due ? `<button class="btn primary sm" data-action="review" data-topic="${esc(t.key)}">Ripassa ${due}</button>` : seen ? `<button class="btn ghost sm" data-action="extra" data-topic="${esc(t.key)}">${I.dumbbell}Extra</button>` : ''}
     </section>
     ${path}
-  </main>
-  ${nav('home')}
-  ${sheet ? renderSheet() : ''}`;
+  </div>`;
 }
 
 function renderSheet() {
@@ -1095,7 +1103,6 @@ function render() {
     return;
   }
   if (session) html = renderSession();
-  else if (route.name === 'topic') html = renderTopic();
   else if (route.name === 'notes') html = renderNotes();
   else if (route.name === 'note') html = renderNote();
   else if (route.name === 'stats') html = renderStats();
@@ -1148,7 +1155,14 @@ async function readJSONFile(file) {
 
 const actions = {
   nav: (el) => { route = { name: el.dataset.to }; sheet = null; render(); window.scrollTo(0, 0); },
-  topic: (el) => { route = { name: 'topic', topic: el.dataset.topic }; render(); window.scrollTo(0, 0); },
+  cat: (el) => { setUi((u) => { u.cat = el.dataset.cat; }); render(); },
+  topic: (el) => {
+    const t = topics().find((x) => x.key === el.dataset.topic);
+    if (t) setUi((u) => { u.cat = t.cat; u.topic[t.cat] = t.key; });
+    render();
+    el = document.querySelector(`.topic-chip.on`);
+    if (el) el.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  },
   lesson: (el) => { sheet = { key: el.dataset.key }; render(); },
   'sheet-close': () => { sheet = null; render(); },
   start: (el) => startLesson(el.dataset.key, !!el.dataset.practice),

@@ -16,6 +16,8 @@ for (const file of index.decks) {
   let d;
   try { d = JSON.parse(readFileSync(path, 'utf8')); } catch (e) { console.log(`✗ ${file}: JSON non valido (${e.message})`); failed = true; continue; }
   for (const f of ['id', 'title', 'topic']) if (!d[f] || typeof d[f] !== 'string') errs.push(`manca "${f}"`);
+  if (!['Anatomia', 'Linee guida', 'Chirurgia', 'Guida'].includes(d.category)) errs.push(`"category" deve essere Anatomia, Linee guida, Chirurgia (o Guida): trovato ${JSON.stringify(d.category)}`);
+  if (d.topicOrder !== undefined && typeof d.topicOrder !== 'number') errs.push('"topicOrder" deve essere un numero');
   if (deckIds.has(d.id)) errs.push(`id mazzo "${d.id}" già usato da un altro file`);
   deckIds.add(d.id);
   if (!Array.isArray(d.lessons) || !d.lessons.length) errs.push('nessuna lezione');
@@ -95,7 +97,7 @@ for (const file of index.decks) {
   }
 
   if (errs.length) { failed = true; console.log(`✗ ${file}\n  - ${errs.join('\n  - ')}`); }
-  else console.log(`✓ ${file}: "${d.title}" [${d.topic}] — ${d.lessons.length} lezioni, ${n} carte${sheetIds.size ? `, ${sheetIds.size} schede (${images} figure), ${linked} carte collegate` : ''}`);
+  else console.log(`✓ ${file}: "${d.title}" [${d.category} › ${d.topic}] — ${d.lessons.length} lezioni, ${n} carte${sheetIds.size ? `, ${sheetIds.size} schede (${images} figure), ${linked} carte collegate` : ''}`);
   for (const x of warn) console.log(`  ! ${x}`);
 }
 

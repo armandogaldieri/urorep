@@ -16,7 +16,7 @@ Il repository è pubblico, ma i contenuti sono **cifrati con una password** (AES
 ## Come creare un mazzo da un documento
 
 1. Leggi tutto il documento (skill `pdf` per i PDF).
-2. **Chiedi all'utente in quale argomento metterlo** (campo `topic`). Mostra gli argomenti già presenti (`topic` dei file in `decks/`) e lascia che ne scelga uno o ne crei uno nuovo. Non decidere da solo.
+2. **Chiedi all'utente dove metterlo**: macro-categoria (`category`: `Anatomia`, `Linee guida` o `Chirurgia`) e sotto-argomento per organo/tema (`topic`, es. `Prostata`, `Vescica`, `Rene`, `Basi di chirurgia`). Mostra quelli già presenti in `decks-src/` e lascia che ne scelga uno o ne crei uno nuovo. Non decidere da solo.
 3. Scrivi `decks-src/<id>.json` (formato sotto) con lezioni **e schede di ripasso** (`review`), collega ogni carta alla sua scheda con `see`, e aggiungi il nome del file in `decks-src/index.json`.
 4. Lancia `node tools/format-deck.mjs decks-src/<id>.json` (formato compatto: una carta per riga), poi `node tools/validate-decks.mjs` (deve dire OK) e infine `node tools/vault.mjs encrypt`.
 5. Controlla con `git status` che siano cambiati solo file cifrati in `decks/` (e codice, se l'hai toccato), poi commit e push su `main` (chiedi conferma prima del push). Dopo circa un minuto il mazzo compare nell'app.
@@ -60,7 +60,9 @@ Durante i quiz l'utente può toccare la bandierina e segnalare un dubbio su una 
 {
   "id": "eau-bph-2025",
   "title": "Linee guida EAU 2025 – LUTS/BPH",
+  "category": "Linee guida",
   "topic": "Prostata",
+  "topicOrder": 1,
   "source": "EAU Guidelines 2025, capitolo BPH",
   "lessons": [
     {
@@ -95,7 +97,8 @@ Durante i quiz l'utente può toccare la bandierina e segnalare un dubbio su una 
 - `mcq.answer` è l'indice (da 0) dell'opzione giusta; l'app mescola le opzioni.
 - `cloze`: esattamente **uno** spazio `{{…}}`; alternative accettate separate da `|` (la prima è quella mostrata). Con `options` (solo distrattori, consigliato: 3) l'utente sceglie tra parole; senza `options` deve scriverla.
 - `see` (facoltativo) = id della scheda da mostrare dopo la risposta. Schede: id `r1`, `r2`, … stabili come quelli delle carte; `lesson` = id della lezione; la prima colonna delle tabelle è l'intestazione di riga; `src` delle immagini è relativo a `decks-src/`.
-- Un mazzo può contenere più lezioni; più mazzi possono condividere lo stesso `topic` (le lezioni vengono raggruppate per argomento, una sezione per documento).
+- Navigazione dell'app: in home le macro-categorie (`category`) sono schede in alto; sotto, i sotto-argomenti (`topic`) scorrono in orizzontale; sotto ancora, in verticale, le lezioni di ogni mazzo del sotto-argomento scelto. `category` è obbligatorio (`Anatomia`, `Linee guida`, `Chirurgia`; `Guida` solo per il mazzo di benvenuto). `topicOrder` (facoltativo, numero) ordina i sotto-argomenti nella fila orizzontale.
+- Un mazzo può contenere più lezioni; più mazzi possono condividere lo stesso `topic` nella stessa `category` (una sezione per documento).
 
 ## Struttura del codice
 
