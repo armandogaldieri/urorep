@@ -2,6 +2,8 @@
 
 urorep è una web app (PWA statica, vanilla JS, nessuna build) per ripassare a flashcard i documenti di studio dell'utente. È pubblicata con GitHub Pages da questo repository (branch `main`, cartella radice).
 
+**All'inizio di ogni sessione leggi `docs/stato-lavori.md`** (lavori in corso e decisioni già prese) e aggiornalo quando chiudi un lavoro.
+
 Il lavoro ricorrente è: **l'utente manda un PDF → Claude crea un mazzo di quiz → lo pubblica**.
 
 ## Contenuti cifrati (importante)
