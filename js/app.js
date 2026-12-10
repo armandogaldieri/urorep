@@ -2,7 +2,7 @@ import * as store from './store.js';
 import { schedule, nextInterval, formatInterval } from './srs.js';
 import * as sync from './sync.js';
 
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -562,36 +562,67 @@ function backBar(title) {
   </header>`;
 }
 
+function catNav(ts, badge) {
+  const ui = uiState();
+  const cats = [...CATS, ...[...new Set(ts.map((t) => t.cat))].filter((c) => !CATS.includes(c))];
+  const cat = cats.includes(ui.cat) ? ui.cat : (cats.find((c) => ts.some((t) => t.cat === c)) || cats[0]);
+  const inCat = ts.filter((t) => t.cat === cat);
+  const cur = inCat.find((t) => t.key === ui.topic[cat]) || inCat[0];
+  const tabs = `<div class="cat-tabs" role="tablist">${cats.map((c) => {
+    const n = ts.filter((t) => t.cat === c).reduce((a, t) => a + badge(t), 0);
+    return `<button class="cat-tab${c === cat ? ' on' : ''}" data-action="cat" data-cat="${esc(c)}">${esc(c)}${n ? `<i>${n}</i>` : ''}</button>`;
+  }).join('')}</div>`;
+  return { cats, cat, inCat, cur, tabs };
+}
+
+function topicChips(inCat, cur, meta, pct) {
+  return inCat.map((t) => `<button class="topic-chip${t === cur ? ' on' : ''}" data-action="topic" data-topic="${esc(t.key)}" style="--h:${hue(t.name)}">
+      <span class="topic-badge">${esc(t.name.trim().charAt(0).toUpperCase())}</span>
+      <span class="topic-name">${esc(t.name)}</span>
+      <span class="topic-meta">${meta(t)}</span>
+      ${pct ? `<span class="mini-bar"><span style="width:${pct(t)}%"></span></span>` : ''}
+    </button>`).join('');
+}
+
+const openNoteLessons = new Set();
+
 // ---------------------------------------------------------------- render: schede
 function renderNotes() {
-  const ts = topics().filter((t) => !route.topic || t.key === route.topic);
-  const groups = ts.map((t) => {
-    const decks = t.decks.filter((d) => sheetsOf(d).length);
-    if (!decks.length) return '';
-    return `<h2 class="section-title">${esc(t.cat)} · ${esc(t.name)}</h2>` + decks.map((d) => {
-      const byLesson = new Map();
-      for (const r of sheetsOf(d)) {
-        const k = r.lesson || '';
-        if (!byLesson.has(k)) byLesson.set(k, []);
-        byLesson.get(k).push(r);
-      }
-      const lessonTitle = (id) => d.lessons.find((l) => l.id === id)?.title || 'Generale';
-      const order = [...byLesson.keys()].sort((a, b) => d.lessons.findIndex((l) => l.id === a) - d.lessons.findIndex((l) => l.id === b));
+  const ts = topics();
+  const { cat, inCat, cur, tabs } = catNav(ts, () => 0);
+  const chips = topicChips(inCat, cur, (t) => plural(t.decks.reduce((a, d) => a + sheetsOf(d).length, 0), 'scheda', 'schede'));
+  let body = '';
+  if (cur) {
+    body = cur.decks.map((d) => {
+      const sh = sheetsOf(d);
+      if (!sh.length) return '';
+      const groups = d.lessons.map((l, li) => ({ l, li, items: sh.filter((r) => r.lesson === l.id) })).filter((g) => g.items.length);
+      const loose = sh.filter((r) => !d.lessons.some((l) => l.id === r.lesson));
+      if (loose.length) groups.push({ l: { id: '', title: 'Generale' }, li: -1, items: loose });
       return `<div class="doc-head">${I.book}<span>${esc(d.title)}</span></div>
-        <div class="card note-list">${order.map((k) => `<div class="note-group">${esc(lessonTitle(k))}</div>${byLesson.get(k).map((r) => `
+        <div class="card note-list">${groups.map((g) => {
+          const k = `${d.id}/${g.l.id}`, open = openNoteLessons.has(k) || groups.length === 1;
+          return `<button class="note-lesson${open ? ' open' : ''}" data-action="note-lesson" data-key="${esc(k)}" aria-expanded="${open}">
+            <span class="nl-n">${g.li >= 0 ? g.li + 1 : '·'}</span>
+            <span class="note-name">${esc(g.l.title)}</span>
+            <span class="nl-count">${g.items.length}</span>${I.next}
+          </button>${open ? g.items.map((r) => `
           <button class="note-item" data-action="note" data-deck="${esc(d.id)}" data-id="${esc(r.id)}">
             <span class="note-name">${esc(r.title)}</span>
             <span class="note-kinds">${sheetKinds(r)}</span>
             ${I.next}
-          </button>`).join('')}`).join('')}</div>`;
+          </button>`).join('') : ''}`;
+        }).join('')}</div>`;
     }).join('');
-  }).join('');
+  }
+  const empty = `<div class="card empty"><div class="empty-icon">${I.notes}</div><p><b>Nessuna scheda ${inCat.length ? 'in questo argomento' : `in ${esc(cat)}`}.</b></p><p class="muted small">Le schede arrivano insieme ai quiz preparati da Claude.</p></div>`;
 
-  return `${route.back ? backBar(route.topic ? `Schede · ${route.topic.split(' › ').pop()}` : 'Schede') : topbar()}
+  return `${route.back ? backBar('Schede') : topbar()}
   <main class="screen">
     ${route.back ? '' : `<h2 class="section-title first">Schede di ripasso</h2>`}
-    <p class="muted small intro">Tabelle, punti chiave e figure dei documenti, divise per lezione. Le stesse schede compaiono come mini ripasso dopo le domande collegate.</p>
-    ${groups || `<div class="card empty"><div class="empty-icon">${I.notes}</div><p><b>Nessuna scheda ancora.</b></p><p class="muted small">Le schede arrivano insieme ai quiz preparati da Claude.</p></div>`}
+    ${tabs}
+    ${inCat.length ? `<div class="topic-scroll">${chips}</div>` : ''}
+    ${body || empty}
   </main>
   ${route.back ? '' : nav('notes')}`;
 }
@@ -616,9 +647,9 @@ function renderNote() {
     ${lesson ? `<button class="btn ghost block" data-action="start" data-key="${esc(`${deck.id}/${lesson.id}`)}" data-practice="${store.state.lessons[`${deck.id}/${lesson.id}`] ? '1' : ''}">${I.dumbbell}Esercitati: ${esc(lesson.title)}</button>
     ${cards ? `<p class="muted small center">${plural(cards, 'domanda collegata', 'domande collegate')} a questa scheda</p>` : ''}` : ''}
     <div class="note-nav">
-      ${prev ? `<button class="btn ghost sm" data-action="note" data-deck="${esc(deck.id)}" data-id="${esc(prev.id)}" data-replace="1">${I.back}Precedente</button>` : '<span></span>'}
+      ${prev ? `<button class="btn ghost sm" data-action="note" data-deck="${esc(deck.id)}" data-id="${esc(prev.id)}" data-replace="1" data-swipe="prev">${I.back}Precedente</button>` : '<span></span>'}
       <span class="muted small">${i + 1} / ${list.length}</span>
-      ${nxt ? `<button class="btn ghost sm" data-action="note" data-deck="${esc(deck.id)}" data-id="${esc(nxt.id)}" data-replace="1">Successiva${I.next}</button>` : '<span></span>'}
+      ${nxt ? `<button class="btn ghost sm" data-action="note" data-deck="${esc(deck.id)}" data-id="${esc(nxt.id)}" data-replace="1" data-swipe="next">Successiva${I.next}</button>` : '<span></span>'}
     </div>
   </main>`;
 }
@@ -695,25 +726,11 @@ function renderHome() {
   const seen = ts.flatMap((t) => t.items).filter(isSeen).length;
   const goalMsg = today >= goal ? 'Obiettivo raggiunto, ottimo lavoro!' : today === 0 ? (st.current ? `Studia oggi per non perdere la serie di ${st.current} giorni.` : 'Inizia una lezione per avviare la tua serie.') : `Ancora ${goal - today} XP per l'obiettivo.`;
 
-  const ui = uiState();
-  const cats = [...CATS, ...[...new Set(ts.map((t) => t.cat))].filter((c) => !CATS.includes(c))];
-  const cat = cats.includes(ui.cat) ? ui.cat : (cats.find((c) => ts.some((t) => t.cat === c)) || cats[0]);
-  const inCat = ts.filter((t) => t.cat === cat);
-  const cur = inCat.find((t) => t.key === ui.topic[cat]) || inCat[0];
-  const catTabs = cats.map((c) => {
-    const dc = dueItems(ts.filter((t) => t.cat === c).flatMap((t) => t.items)).length;
-    return `<button class="cat-tab${c === cat ? ' on' : ''}" data-action="cat" data-cat="${esc(c)}">${esc(c)}${dc ? `<i>${dc}</i>` : ''}</button>`;
-  }).join('');
-  const topicCards = inCat.map((t) => {
-    const total = t.items.length, s = t.items.filter(isSeen).length, d = dueItems(t.items).length;
-    const pct = total ? Math.round((s / total) * 100) : 0;
-    return `<button class="topic-chip${t === cur ? ' on' : ''}" data-action="topic" data-topic="${esc(t.key)}" style="--h:${hue(t.name)}">
-      <span class="topic-badge">${esc(t.name.trim().charAt(0).toUpperCase())}</span>
-      <span class="topic-name">${esc(t.name)}</span>
-      <span class="topic-meta">${plural(t.lessons.length, 'lezione', 'lezioni')}${d ? ` · <b class="due">${d}</b>` : ''}</span>
-      <span class="mini-bar"><span style="width:${pct}%"></span></span>
-    </button>`;
-  }).join('');
+  const { cat, inCat, cur, tabs } = catNav(ts, (t) => dueItems(t.items).length);
+  const topicCards = topicChips(inCat, cur, (t) => {
+    const d = dueItems(t.items).length;
+    return `${plural(t.lessons.length, 'lezione', 'lezioni')}${d ? ` · <b class="due">${d}</b>` : ''}`;
+  }, (t) => t.items.length ? Math.round((t.items.filter(isSeen).length / t.items.length) * 100) : 0);
 
   return `${topbar()}
   <main class="screen">
@@ -736,7 +753,7 @@ function renderHome() {
       ${due ? `<button class="btn primary sm" data-action="review">Ripassa</button>` : seen ? `<button class="btn ghost sm" data-action="extra">${I.dumbbell}Extra</button>` : ''}
     </section>
 
-    <div class="cat-tabs" role="tablist">${catTabs}</div>
+    ${tabs}
     ${inCat.length ? `<div class="topic-scroll">${topicCards}</div>${topicPath(cur)}` : `
       <div class="card empty">
         <div class="empty-icon">${I.book}</div>
@@ -1182,7 +1199,12 @@ const actions = {
   },
   back: () => go(route.back || { name: 'home' }),
   note: (el) => go({ name: 'note', deck: el.dataset.deck, id: el.dataset.id, back: el.dataset.replace ? route.back : { ...route } }),
-  'notes-topic': (el) => go({ name: 'notes', topic: el.dataset.topic, back: { ...route } }),
+  'notes-topic': (el) => {
+    const t = topics().find((x) => x.key === el.dataset.topic);
+    if (t) setUi((u) => { u.cat = t.cat; u.topic[t.cat] = t.key; });
+    go({ name: 'notes', back: { ...route } });
+  },
+  'note-lesson': (el) => { const k = el.dataset.key; openNoteLessons.has(k) ? openNoteLessons.delete(k) : openNoteLessons.add(k); render(); },
   zoom: (el) => { zoom = { src: el.dataset.src, alt: el.dataset.alt, big: false }; render(); },
   'zoom-toggle': (el, e) => { e.stopPropagation(); zoom.big = !zoom.big; render(); },
   'zoom-bg': (el, e) => { if (e.target === el) { zoom = null; render(); } },
@@ -1288,6 +1310,34 @@ $app.addEventListener('click', (e) => {
   const fn = actions[el.dataset.action];
   if (fn) fn(el, e);
 });
+
+// scorrimento orizzontale: cambia categoria (home, schede) o scheda (dettaglio)
+let touch0 = null;
+$app.addEventListener('touchstart', (e) => {
+  const t = e.touches[0];
+  touch0 = e.touches.length === 1 && !e.target.closest('.topic-scroll, .rv-table-wrap, .sheet, input, textarea') ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+}, { passive: true });
+$app.addEventListener('touchend', (e) => {
+  if (!touch0) return;
+  const t = e.changedTouches[0], dx = t.clientX - touch0.x, dy = t.clientY - touch0.y;
+  const ok = Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy) && Date.now() - touch0.at < 800;
+  touch0 = null;
+  if (!ok || sheet || doubtSheet) return;
+  const dir = dx < 0 ? 1 : -1;
+  if (route.name === 'home' || route.name === 'notes') {
+    const tabs = [...document.querySelectorAll('.cat-tab')];
+    const i = tabs.findIndex((b) => b.classList.contains('on'));
+    const nb = tabs[i + dir];
+    if (nb) { setUi((u) => { u.cat = nb.dataset.cat; }); render(); swipeIn(dir); }
+  } else if (route.name === 'note') {
+    const b = document.querySelector(dir > 0 ? '[data-swipe="next"]' : '[data-swipe="prev"]');
+    if (b) { b.click(); swipeIn(dir); }
+  }
+}, { passive: true });
+function swipeIn(dir) {
+  const m = document.querySelector('main.screen');
+  if (m) m.animate([{ transform: `translateX(${dir * 40}px)`, opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'ease-out' });
+}
 
 $app.addEventListener('submit', (e) => {
   if (e.target.dataset.submit !== 'unlock') return;
