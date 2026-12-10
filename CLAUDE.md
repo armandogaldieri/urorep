@@ -41,6 +41,7 @@ Ogni mazzo ha anche delle schede: compaiono nella sezione **Schede** dell'app e,
 - **1–3 schede per lezione**, ciascuna su **un solo tema** e breve (deve stare sotto una domanda sul telefono): una tabella, oppure 3–6 punti, più eventualmente un riquadro `key`.
 - Preferisci **tabelle** per classificazioni, soglie, dosi, criteri e algoritmi; punti elenco per le raccomandazioni; testo solo per brevi estratti. Tutto in italiano, solo dati del documento, numeri esatti, `ref` sulla scheda.
 - **Ogni carta** dovrebbe avere `see` con l'id della scheda che contiene la risposta (stessa lezione). Una scheda può servire più carte.
+- **Figure dai libri** (anatomia e chirurgia): usa `tools/pdf-crop.py` (WebP, etichette incluse; istruzioni in `docs/stato-lavori.md`). Per questi libri l'utente ha scelto di includere le figure anche se protette da copyright.
 - **Figure**: solo se aiutano davvero (flowchart, algoritmi). Ritaglia la figura dalla pagina del PDF con `pypdfium2` (render a `scale=3`, crop, ruota di 90° se la figura è stampata in orizzontale, `quantize(64)` per pesare < 100 KB) e salvala in `decks-src/img/<deck-id>/fig-<n>.png` (viene cifrata insieme al mazzo). **Non copiare figure o tabelle riprodotte "con permesso" di altri editori** (es. "reproduced with permission of Elsevier"): riscrivile come tabella in italiano.
 
 ### ID stabili (importante)
