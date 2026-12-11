@@ -11,6 +11,9 @@ Note di passaggio tra sessioni. Leggile all'inizio di ogni sessione e aggiornale
 - **Anatomia › Pene e scroto** (`anat-pene-scroto`): Campbell cap. 63, 82, 83 + Glenn cap. 56, 64; 10 lezioni, 119 carte, 24 schede, 20 figure.
 - **Chirurgia › Basi di chirurgia** (`chir-basi`): Campbell cap. 8, 10, 13, 14, 15 + Hinman cap. 1–7; 12 lezioni, 135 carte, 34 schede, 21 figure.
 - **Chirurgia › Nefrectomia** (`chir-nefrectomia`): Campbell cap. 101, 102 + Hinman cap. 8, 9, 12, 13; 11 lezioni, 130 carte, 24 schede, 19 figure. Nel PDF del Campbell sembra mancare una pagina tra p. 2260 e 2261 (complicanze intraoperatorie della radicale).
+- **Chirurgia › TURP e HoLEP** (`chir-turp-holep`): Campbell cap. 146 + Hinman cap. 67–68 + Glenn cap. 30; 14 lezioni, 146 carte, 35 schede, 18 figure.
+- **Chirurgia › Idrocele, varicocele e orchiectomia** (`chir-scroto`): Campbell cap. 83 + cap. 67 (varicocelectomia) + Hinman cap. 108, 109 + Glenn cap. 58, 59, 73; 11 lezioni (comprese vasectomia e dolore scrotale cronico), 132 carte, 29 schede, 21 figure.
+- **Chirurgia › Prostatectomia radicale robotica** (`chir-rarp`): Campbell cap. 156 (+155 per confronto) + Hinman cap. 78–79 + Glenn cap. 33; 13 lezioni, 142 carte, 26 schede, 23 figure.
 - **Chirurgia › Cistectomia** (`chir-cistectomia`): Campbell cap. 138 + Hinman cap. 48, 49, 51, 54 + Glenn cap. 19–20 (solo testo); 11 lezioni, 130 carte, 27 schede, 25 figure.
 - **Chirurgia › TURBT** (`chir-turbt`): Campbell cap. 138 (sezione TURBT), 13, 15 + Hinman cap. 46; 5 lezioni, 57 carte, 15 schede, 6 figure. Le fonti non trattano second look, diverticoli, en bloc.
 - **Anatomia › Addome e retroperitoneo** (`anat-retroperitoneo`): Campbell cap. 75 + cap. 9 (incisioni); 11 lezioni, 126 carte, 26 schede, 20 figure.
@@ -35,7 +38,9 @@ Note di passaggio tra sessioni. Leggile all'inizio di ogni sessione e aggiornale
 6. **Lavoro in parallelo**: un agente per mazzo, con il brief comune (sezioni sopra + CLAUDE.md). Ogni agente scrive solo `decks-src/<id>.json` e `decks-src/img/<id>/`, valida col file singolo; `index.json`, `vault.mjs encrypt` e git li fa la sessione principale, un mazzo alla volta.
 5. Format → validate → `node tools/vault.mjs encrypt` → commit → push su `main` (con conferma dell'utente).
 
-## Da fare: mazzi dai libri
+## Mazzi dai libri (tabella iniziale: tutti FATTI all'11/12/2026)
+Prossimi passi possibili: altri capitoli (es. infertilità, uretra, derivazioni urinarie, surrene, PCNL/ureteroscopia), revisione dei dubbi che l'utente segnalerà nell'app.
+
 Fonte più autorevole: **Campbell-Walsh**; Hinman (atlante, tecnica passo-passo e figure) e Glenn come integrazione. Le immagini sono fondamentali.
 
 **Figure**: l'utente ha scelto di includere le figure ritagliate dai libri (Campbell compreso, per tutti i libri), per uso personale di studio con contenuti cifrati. Vale come eccezione decisa dall'utente alla regola del CLAUDE.md sulle figure "con permesso".
@@ -55,9 +60,9 @@ Fonte più autorevole: **Campbell-Walsh**; Hinman (atlante, tecnica passo-passo 
 | ~~Basi di chirurgia~~ FATTO (topicOrder 0): accessi, strumenti, tecniche | cap. 8–10 Principles of Urologic Surgery (p. 158–195), 13 Endoscopy (p. 238), 14 Laparoscopic and Robotic (p. 258), 15 Energy Modalities (p. 321) | Hinman cap. 1–7 (p. 22–81) |
 | ~~Nefrectomia~~ FATTO (open e robotica) | cap. 101 Open Surgery of the Kidney (p. 2985), cap. 102 Laparoscopic and Robotic Surgery of the Kidney (p. 3037) | Hinman 8, 9, 12, 13 (p. 82–148); Glenn 2, 3, 6 |
 | ~~Cistectomia~~ FATTO (open e robotica) | cap. 138 Surgical Management of Bladder Cancer (p. 4145: TURBT, cistectomia M/F, robotica) | Hinman 48, 49, 54 (p. 374–424); Glenn 19, 28 |
-| Prostatectomia radicale robotica | cap. 156 (p. 4668); cap. 155 open (p. 4648) | Hinman 79 (p. 617); Glenn 33 |
-| TURP e HoLEP | cap. 146 Minimally Invasive and Endoscopic Management of BPH (p. 4462) | Hinman 67, 68 (p. 512–530); Glenn 30 |
+| ~~Prostatectomia radicale robotica~~ FATTO | cap. 156 (p. 4668); cap. 155 open (p. 4648) | Hinman 79 (p. 617); Glenn 33 |
+| ~~TURP e HoLEP~~ FATTO | cap. 146 Minimally Invasive and Endoscopic Management of BPH (p. 4462) | Hinman 67, 68 (p. 512–530); Glenn 30 |
 | ~~TURBT~~ FATTO | cap. 138 (p. 4145) | Hinman 46 (p. 366) |
-| Idrocele, varicocele, orchiectomia | cap. 83 Surgery of the Scrotum (p. 2457); sezione "Varicocelectomy" (p. 1958) | Hinman 108, 109, 117 (p. 804–851); Glenn 53, 58, 59, 73 |
+| ~~Idrocele, varicocele, orchiectomia~~ FATTO | cap. 83 Surgery of the Scrotum (p. 2457); sezione "Varicocelectomy" (p. 1958) | Hinman 108, 109, 117 (p. 804–851); Glenn 53, 58, 59, 73 |
 
 Prima di ogni mazzo: chiedere all'utente conferma di category/topic se diversi da quelli qui sopra. Un mazzo per fonte principale (es. `anat-vescica`, `chir-rarp`), id carte `c1…` progressivi.
