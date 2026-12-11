@@ -4,6 +4,15 @@ urorep è una web app (PWA statica, vanilla JS, nessuna build) per ripassare a f
 
 **All'inizio di ogni sessione leggi `docs/stato-lavori.md`** (lavori in corso e decisioni già prese) e aggiornalo quando chiudi un lavoro.
 
+## Lavoro tra sessioni
+
+L'utente lavora con due sessioni sullo stesso repository: una **locale** (sul PC, con i libri e i PDF) e una **cloud**. Il contesto passa solo tramite GitHub, questo file e `docs/stato-lavori.md`.
+
+- **All'inizio di ogni lavoro**: `git pull origin main`.
+- **Alla fine**: aggiorna `docs/stato-lavori.md` (fatto, da fare, decisioni prese), poi commit e push su `main` **dopo la conferma dell'utente**.
+- Se mancano `decks-src/` o `.vault-password` (per esempio nella sessione cloud): chiedi la password all'utente, scrivila in `.vault-password` senza ripeterla in chat e ricostruisci i mazzi con `node tools/vault.mjs decrypt`.
+- **Lavori grossi** (libri, nuovi mazzi) → sessione locale. **Piccole modifiche all'app e dubbi sulle domande** → sessione cloud.
+
 Il lavoro ricorrente è: **l'utente manda un PDF → Claude crea un mazzo di quiz → lo pubblica**.
 
 ## Contenuti cifrati (importante)

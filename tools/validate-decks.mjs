@@ -1,6 +1,7 @@
 // Controlla tutti i mazzi in chiaro elencati in decks-src/index.json.  Uso: node tools/validate-decks.mjs
+// Con argomenti controlla solo quei file (anche se non ancora in index.json): node tools/validate-decks.mjs decks-src/x.json
 import { readFileSync, existsSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -8,7 +9,8 @@ const index = JSON.parse(readFileSync(join(root, 'decks-src', 'index.json'), 'ut
 let failed = false;
 const deckIds = new Set();
 
-for (const file of index.decks) {
+const files = process.argv.length > 2 ? process.argv.slice(2).map((f) => basename(f)) : index.decks;
+for (const file of files) {
   const errs = [];
   const warn = [];
   const path = join(root, 'decks-src', file);

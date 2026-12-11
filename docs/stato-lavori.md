@@ -1,4 +1,4 @@
-# Stato dei lavori (aggiornato all'11/12/2026)
+# Stato dei lavori (aggiornato al 10/12/2026)
 
 Note di passaggio tra sessioni. Leggile all'inizio di ogni sessione e aggiornale quando chiudi un lavoro.
 
@@ -7,6 +7,16 @@ Note di passaggio tra sessioni. Leggile all'inizio di ogni sessione e aggiornale
 - Mazzi pubblicati (Linee guida): Prostata (`eau-prostata-2026`), Vescica (`eau-nmibc-2026`, `eau-mibc-2026`), Alta via escretrice (`eau-utuc-2026`).
 - Dubbi sul carcinoma prostatico (c31, c35, c46, c53, c55) verificati sul testo EAU e corretti il 10/12/2026 (spiegazioni arricchite, stessi id).
 - **Anatomia › Rene e uretere** (`anat-rene-uretere`, 11/12/2026): Campbell 12ª ed. cap. 84 (PDF p. 2482–2507), 7 lezioni, 71 carte, 18 schede, 11 figure. Pubblicato.
+- **Anatomia › Vescica** (`anat-vescica`): Campbell cap. 109 (pelvi maschile, vescica, uretere pelvico) + Glenn cap. 17; 14 lezioni, 153 carte, 31 schede, 23 figure. La lezione 12 (controllo della minzione) è fisiologia dal Glenn: eliminabile se l'utente vuole solo anatomia.
+- **Anatomia › Pene e scroto** (`anat-pene-scroto`): Campbell cap. 63, 82, 83 + Glenn cap. 56, 64; 10 lezioni, 119 carte, 24 schede, 20 figure.
+- **Chirurgia › Basi di chirurgia** (`chir-basi`): Campbell cap. 8, 10, 13, 14, 15 + Hinman cap. 1–7; 12 lezioni, 135 carte, 34 schede, 21 figure.
+- **Chirurgia › Nefrectomia** (`chir-nefrectomia`): Campbell cap. 101, 102 + Hinman cap. 8, 9, 12, 13; 11 lezioni, 130 carte, 24 schede, 19 figure. Nel PDF del Campbell sembra mancare una pagina tra p. 2260 e 2261 (complicanze intraoperatorie della radicale).
+- **Chirurgia › Cistectomia** (`chir-cistectomia`): Campbell cap. 138 + Hinman cap. 48, 49, 51, 54 + Glenn cap. 19–20 (solo testo); 11 lezioni, 130 carte, 27 schede, 25 figure.
+- **Chirurgia › TURBT** (`chir-turbt`): Campbell cap. 138 (sezione TURBT), 13, 15 + Hinman cap. 46; 5 lezioni, 57 carte, 15 schede, 6 figure. Le fonti non trattano second look, diverticoli, en bloc.
+- **Anatomia › Addome e retroperitoneo** (`anat-retroperitoneo`): Campbell cap. 75 + cap. 9 (incisioni); 11 lezioni, 126 carte, 26 schede, 20 figure.
+- **Anatomia › Prostata** (`anat-prostata`): Campbell cap. 109 e 155, Glenn cap. 29, Hinman cap. 72; 8 lezioni, 87 carte, 20 schede, 18 figure.
+- CLAUDE.md: sezione "Lavoro tra sessioni" (pull all'inizio, stato-lavori + push con conferma alla fine, locale = libri/mazzi, cloud = piccole modifiche e dubbi).
+- `tools/validate-decks.mjs` accetta file singoli (`node tools/validate-decks.mjs decks-src/x.json`): serve a validare un mazzo non ancora in `index.json`.
 - Ambiente cloud "urorep": ha accesso a uroweb.org (testo ufficiale delle linee guida EAU) per verificare i dubbi.
 
 ## Ambiente sul PC (sessione locale)
@@ -20,7 +30,9 @@ Note di passaggio tra sessioni. Leggile all'inizio di ogni sessione e aggiornale
 1. **Indice**: `python -E -P tools/pdf-toc.py <pdf>` stampa i capitoli con la pagina PDF.
 2. **Testo**: `python -E -P tools/pdf-extract.py <pdf> <pag_inizio> <pag_fine> <out.txt>` → testo per pagina, con le coordinate delle immagini (`immagini: [(l, b, r, t)]`, punti PDF con origine in basso a sinistra). Scrivere l'output nello scratchpad, mai nel repository. Le figure "eFig." del Campbell sono su pagine numerate es. `1865.e1`.
 3. **Figure**: `python -E -P tools/pdf-crop.py <pdf> <jobs.json>`; jobs = lista di `{"page": N, "out": "decks-src/img/<deck-id>/fig-<n>.webp"}`, opzionale `"boxes": [[l,b,r,t]]` se la pagina ha più figure (altrimenti prende tutte le immagini della pagina), `"rotate": 90`. Lo script **aggiunge automaticamente le etichette** delle tavole (testo vettoriale accanto all'immagine, es. Netter) e salva in **WebP** (qualità 72, larghezza max 1000 px, di solito 30–200 KB). Controllare a vista almeno le tavole con etichette.
-4. `ref` delle carte = pagina **stampata** del libro (es. `p. 1869`, `Fig. 84.16`), non quella del PDF.
+4. `ref` delle carte = pagina **stampata** del libro (es. `p. 1869`, `Fig. 84.16`), non quella del PDF. Il PDF del **Glenn non ha numeri di pagina stampati**: usare `Glenn, cap. N` + figura.
+   Il Glenn ha qualche errore/contrasto (es. IPB dalla zona centrale, bandellette all'apice a ore 2 e 10): in caso di contrasto prevale il Campbell.
+6. **Lavoro in parallelo**: un agente per mazzo, con il brief comune (sezioni sopra + CLAUDE.md). Ogni agente scrive solo `decks-src/<id>.json` e `decks-src/img/<id>/`, valida col file singolo; `index.json`, `vault.mjs encrypt` e git li fa la sessione principale, un mazzo alla volta.
 5. Format → validate → `node tools/vault.mjs encrypt` → commit → push su `main` (con conferma dell'utente).
 
 ## Da fare: mazzi dai libri
@@ -31,21 +43,21 @@ Fonte più autorevole: **Campbell-Walsh**; Hinman (atlante, tecnica passo-passo 
 ### Anatomia (category `Anatomia`; topicOrder: Addome e retroperitoneo 1, Rene e uretere 2, Vescica 3, Prostata 4, Pene e scroto 5)
 | Topic | Fonte principale (pagina PDF) | Integrazioni |
 |---|---|---|
-| Addome e retroperitoneo | Campbell cap. 75 Anatomy of the Retroperitoneum (p. 2210) | Campbell cap. 9 incisioni (p. 177) |
+| ~~Addome e retroperitoneo~~ FATTO | Campbell cap. 75 Anatomy of the Retroperitoneum (p. 2210) | Campbell cap. 9 incisioni (p. 177) |
 | ~~Rene e uretere~~ FATTO | Campbell cap. 84 (p. 2482) | Glenn cap. 1 (p. 51) |
-| Vescica | Campbell cap. 109 Anatomy of the Male Pelvis (p. 3228) | Glenn cap. 17 Anatomy of the Bladder (p. 266) |
-| Prostata | Campbell cap. 109 (p. 3228); cap. 155 "Surgical Anatomy" (p. 4648) | Glenn cap. 29 (p. 435); Hinman cap. 72 (p. 561) |
-| Pene e scroto | Campbell cap. 63 Male Reproductive System (p. 1809); cap. 82 "Surgical Anatomy of the Penis and Male Perineum" (p. 2404); cap. 83 "Surgical Anatomy of the Scrotum" (p. 2457) | Glenn cap. 56 testicolo (p. 853), cap. 64 pene e scroto (p. 942) |
+| ~~Vescica~~ FATTO | Campbell cap. 109 Anatomy of the Male Pelvis (p. 3228) | Glenn cap. 17 Anatomy of the Bladder (p. 266) |
+| ~~Prostata~~ FATTO | Campbell cap. 109 (p. 3228); cap. 155 "Surgical Anatomy" (p. 4648) | Glenn cap. 29 (p. 435); Hinman cap. 72 (p. 561) |
+| ~~Pene e scroto~~ FATTO | Campbell cap. 63 Male Reproductive System (p. 1809); cap. 82 "Surgical Anatomy of the Penis and Male Perineum" (p. 2404); cap. 83 "Surgical Anatomy of the Scrotum" (p. 2457) | Glenn cap. 56 testicolo (p. 853), cap. 64 pene e scroto (p. 942) |
 
 ### Chirurgia (category `Chirurgia`)
 | Topic | Campbell (pagina PDF) | Hinman / Glenn |
 |---|---|---|
-| Basi di chirurgia (topicOrder 0): accessi, strumenti, tecniche | cap. 8–10 Principles of Urologic Surgery (p. 158–195), 13 Endoscopy (p. 238), 14 Laparoscopic and Robotic (p. 258), 15 Energy Modalities (p. 321) | Hinman cap. 1–7 (p. 22–81) |
-| Nefrectomia radicale e parziale (open e robotica) | cap. 101 Open Surgery of the Kidney (p. 2985), cap. 102 Laparoscopic and Robotic Surgery of the Kidney (p. 3037) | Hinman 8, 9, 12, 13 (p. 82–148); Glenn 2, 3, 6 |
-| Cistectomia (open e robotica) | cap. 138 Surgical Management of Bladder Cancer (p. 4145: TURBT, cistectomia M/F, robotica) | Hinman 48, 49, 54 (p. 374–424); Glenn 19, 28 |
+| ~~Basi di chirurgia~~ FATTO (topicOrder 0): accessi, strumenti, tecniche | cap. 8–10 Principles of Urologic Surgery (p. 158–195), 13 Endoscopy (p. 238), 14 Laparoscopic and Robotic (p. 258), 15 Energy Modalities (p. 321) | Hinman cap. 1–7 (p. 22–81) |
+| ~~Nefrectomia~~ FATTO (open e robotica) | cap. 101 Open Surgery of the Kidney (p. 2985), cap. 102 Laparoscopic and Robotic Surgery of the Kidney (p. 3037) | Hinman 8, 9, 12, 13 (p. 82–148); Glenn 2, 3, 6 |
+| ~~Cistectomia~~ FATTO (open e robotica) | cap. 138 Surgical Management of Bladder Cancer (p. 4145: TURBT, cistectomia M/F, robotica) | Hinman 48, 49, 54 (p. 374–424); Glenn 19, 28 |
 | Prostatectomia radicale robotica | cap. 156 (p. 4668); cap. 155 open (p. 4648) | Hinman 79 (p. 617); Glenn 33 |
 | TURP e HoLEP | cap. 146 Minimally Invasive and Endoscopic Management of BPH (p. 4462) | Hinman 67, 68 (p. 512–530); Glenn 30 |
-| TURBT | cap. 138 (p. 4145) | Hinman 46 (p. 366) |
+| ~~TURBT~~ FATTO | cap. 138 (p. 4145) | Hinman 46 (p. 366) |
 | Idrocele, varicocele, orchiectomia | cap. 83 Surgery of the Scrotum (p. 2457); sezione "Varicocelectomy" (p. 1958) | Hinman 108, 109, 117 (p. 804–851); Glenn 53, 58, 59, 73 |
 
 Prima di ogni mazzo: chiedere all'utente conferma di category/topic se diversi da quelli qui sopra. Un mazzo per fonte principale (es. `anat-vescica`, `chir-rarp`), id carte `c1…` progressivi.
