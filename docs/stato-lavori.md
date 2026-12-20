@@ -1,4 +1,4 @@
-# Stato dei lavori (aggiornato al 10/12/2026)
+# Stato dei lavori (aggiornato al 19/12/2026)
 
 Note di passaggio tra sessioni. Leggile all'inizio di ogni sessione e aggiornale quando chiudi un lavoro.
 
@@ -13,11 +13,16 @@ Note di passaggio tra sessioni. Leggile all'inizio di ogni sessione e aggiornale
 - **Chirurgia › Nefrectomia** (`chir-nefrectomia`): Campbell cap. 101, 102 + Hinman cap. 8, 9, 12, 13; 11 lezioni, 130 carte, 24 schede, 19 figure. Nel PDF del Campbell sembra mancare una pagina tra p. 2260 e 2261 (complicanze intraoperatorie della radicale).
 - **Chirurgia › TURP e HoLEP** (`chir-turp-holep`): Campbell cap. 146 + Hinman cap. 67–68 + Glenn cap. 30; 14 lezioni, 146 carte, 35 schede, 18 figure.
 - **Chirurgia › Idrocele, varicocele e orchiectomia** (`chir-scroto`): Campbell cap. 83 + cap. 67 (varicocelectomia) + Hinman cap. 108, 109 + Glenn cap. 58, 59, 73; 11 lezioni (comprese vasectomia e dolore scrotale cronico), 132 carte, 29 schede, 21 figure.
-- **Chirurgia › Prostatectomia radicale robotica** (`chir-rarp`): Campbell cap. 156 (+155 per confronto) + Hinman cap. 78–79 + Glenn cap. 33; 13 lezioni, 142 carte, 26 schede, 23 figure.
+- **Chirurgia › Prostatectomia radicale robotica** (`chir-rarp`): Campbell cap. 156 (+155 per confronto) + Hinman cap. 78–79 + Glenn cap. 33; 13 lezioni, 142 carte, 27 schede, 23 figure.
 - **Chirurgia › Cistectomia** (`chir-cistectomia`): Campbell cap. 138 + Hinman cap. 48, 49, 51, 54 + Glenn cap. 19–20 (solo testo); 11 lezioni, 130 carte, 27 schede, 25 figure.
 - **Chirurgia › TURBT** (`chir-turbt`): Campbell cap. 138 (sezione TURBT), 13, 15 + Hinman cap. 46; 5 lezioni, 57 carte, 15 schede, 6 figure. Le fonti non trattano second look, diverticoli, en bloc.
-- **Anatomia › Addome e retroperitoneo** (`anat-retroperitoneo`): Campbell cap. 75 + cap. 9 (incisioni); 11 lezioni, 126 carte, 26 schede, 20 figure.
+- **Anatomia › Addome e retroperitoneo** (`anat-retroperitoneo`): Campbell cap. 75 + cap. 9 (incisioni); 11 lezioni, 124 carte, 27 schede, 22 figure.
 - **Anatomia › Prostata** (`anat-prostata`): Campbell cap. 109 e 155, Glenn cap. 29, Hinman cap. 72; 8 lezioni, 87 carte, 20 schede, 18 figure.
+- **Dubbi del 19/12/2026** (8 voci) verificati sui testi e corretti:
+  - `anat-retroperitoneo`: tolte c6 (livelli midollari) e c46 (continuità del mesentere), **id da non riusare**; c41 con spiegazione e scheda r27 (manovra di Kocher, Hinman Fig. 8.7); c43/r9 con figura della linea di Toldt (Campbell Fig. 102.13).
+  - `eau-prostata-2026`: c62 semplificata, nuova c132 (quando iniziare l'ADT con la RT), schede r25 (RT e ADT) e r26 (ADT nel watchful waiting); c67 spiegata meglio; c72 riformulata (boost focale).
+  - `chir-rarp`: c27 e nuova scheda r27 con il confronto tra i trocar dell'Hinman e quelli dell'IMM.
+- **Preferenze dell'utente sulle carte**: niente curiosità da singolo studio o dettagli senza uso clinico/chirurgico; spiegare le manovre, non solo nominarle; RT e terapia medica in parole semplici; figure per i passaggi chirurgici. La pratica dell'IMM si può aggiungere nelle schede, sempre indicata come non presa dai libri.
 - CLAUDE.md: sezione "Lavoro tra sessioni" (pull all'inizio, stato-lavori + push con conferma alla fine, locale = libri/mazzi, cloud = piccole modifiche e dubbi).
 - `tools/validate-decks.mjs` accetta file singoli (`node tools/validate-decks.mjs decks-src/x.json`): serve a validare un mazzo non ancora in `index.json`.
 - Ambiente cloud "urorep": ha accesso a uroweb.org (testo ufficiale delle linee guida EAU) per verificare i dubbi.
@@ -27,6 +32,8 @@ Note di passaggio tra sessioni. Leggile all'inizio di ogni sessione e aggiornale
 - Libri: `C:\Users\lollo\OneDrive\Desktop\specializzazione\libri\` → `Campbell- Walsh-Wein UROLOGY 12th Ed.pdf` (4000+ p.), `hinman.pdf` (Hinman's Atlas of Urologic Surgery, 967 p.), `Glenn.pdf` (Glenn's Urologic Surgery, 1580 p.).
 - Installati: Node.js LTS (winget), Python 3.13 con `pypdfium2`, `pypdf`, `pillow` (pip --user). Se `node` non è nel PATH della shell: `$env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")`.
 - Python: lanciare gli script con `python -E -P` (non `-I`, che esclude i pacchetti installati con --user).
+- Linee guida EAU 2026 in PDF: `C:\Users\lollo\OneDrive\Desktop\linee guida\` (prostata: `Prostate full 2026.pdf`).
+- Anteprima locale senza password: copiare l'app nello scratchpad con `decks-src/` al posto di `decks/` (senza `vault.json`) e servirla su 127.0.0.1.
 - `decks-src/` e `.vault-password` sono già ricostruiti in locale (ignorati da git). Git: identità e `core.autocrlf false` impostati solo per questo repository.
 
 ## Metodo per i mazzi dai libri
