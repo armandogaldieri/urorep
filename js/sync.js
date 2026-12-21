@@ -1,5 +1,6 @@
 // Sincronizzazione dei progressi tramite un Gist segreto su GitHub.
 import * as store from './store.js';
+import { t } from './i18n.js';
 
 const API = 'https://api.github.com';
 const PROGRESS_FILE = 'urorep-progress.json';
@@ -20,12 +21,12 @@ async function gh(path, opts = {}) {
       ...(opts.body ? { 'Content-Type': 'application/json' } : {}),
     },
   });
-  if (res.status === 401) throw new Error('Codice GitHub non valido o scaduto.');
+  if (res.status === 401) throw new Error(t('Codice GitHub non valido o scaduto.'));
   if (res.status === 403 || res.status === 404) {
     if (path.startsWith('/gists/')) throw Object.assign(new Error('gist-missing'), { code: 404 });
-    throw new Error('Il codice GitHub non ha il permesso "gist".');
+    throw new Error(t('Il codice GitHub non ha il permesso "gist".'));
   }
-  if (!res.ok) throw new Error(`GitHub ha risposto ${res.status}.`);
+  if (!res.ok) throw new Error(t('GitHub ha risposto {n}.', { n: res.status }));
   return res.status === 204 ? null : res.json();
 }
 
@@ -66,10 +67,10 @@ export async function validateToken(token) {
     cache: 'no-store',
     headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}` },
   });
-  if (!res.ok) throw new Error('Codice non valido.');
+  if (!res.ok) throw new Error(t('Codice non valido.'));
   const scopes = res.headers.get('x-oauth-scopes');
   if (scopes !== null && scopes !== '' && !scopes.split(',').map((s) => s.trim()).includes('gist')) {
-    throw new Error('Il codice non ha il permesso "gist".');
+    throw new Error(t('Il codice non ha il permesso "gist".'));
   }
   const user = await res.json();
   return user.login;

@@ -1,7 +1,7 @@
 // Service worker: rete prima (contenuti sempre aggiornati), cache se offline.
-const CACHE = 'urorep-v7';
+const CACHE = 'urorep-v8';
 const SHELL = [
-  './', 'index.html', 'css/app.css', 'js/app.js', 'js/store.js', 'js/srs.js', 'js/sync.js',
+  './', 'index.html', 'css/app.css', 'js/app.js', 'js/store.js', 'js/srs.js', 'js/sync.js', 'js/i18n.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'decks/vault.json',
 ];

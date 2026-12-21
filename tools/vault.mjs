@@ -5,6 +5,8 @@
 //   decks/enc/*.bin       file cifrati: 12 byte di IV + testo cifrato AES-256-GCM (tag incluso)
 // La chiave si ricava dalla password con PBKDF2-SHA256; l'app fa lo stesso calcolo nel browser.
 //
+// Traduzioni inglesi (facoltative): decks-src/en/<id>.json, cifrate e decifrate insieme ai mazzi.
+//
 // Uso:
 //   node tools/vault.mjs encrypt   cifra decks-src/ in decks/ (password in .vault-password o in URO_PASSWORD)
 //   node tools/vault.mjs decrypt   ricostruisce decks-src/ dai file cifrati
@@ -72,9 +74,18 @@ function doEncrypt(newSalt) {
     }
   }
 
+  // traduzioni inglesi facoltative: decks-src/en/<id>.json (stessi id di mazzo, lezioni, carte e schede)
+  const enFiles = [];
+  const EN_DIR = join(SRC, 'en');
+  if (existsSync(EN_DIR)) for (const f of readdirSync(EN_DIR).sort()) {
+    if (!f.endsWith('.json') || !index.decks.includes(f)) continue;
+    files.set('en/' + f, readFileSync(join(EN_DIR, f)));
+    enFiles.push('en/' + f);
+  }
+
   mkdirSync(ENC, { recursive: true });
   const keep = new Set();
-  const manifest = { decks: [], images: {} };
+  const manifest = { decks: [], images: {}, decks_en: {} };
   let written = 0, unchanged = 0;
   for (const [path, data] of files) {
     const name = opaque(key, path);
@@ -83,7 +94,9 @@ function doEncrypt(newSalt) {
     let same = false;
     if (sameKey && existsSync(dest)) { try { same = decrypt(key, readFileSync(dest)).equals(data); } catch { same = false; } }
     if (same) unchanged++; else { writeFileSync(dest, encrypt(key, data)); written++; }
-    if (index.decks.includes(path)) manifest.decks.push('enc/' + name); else manifest.images[path] = 'enc/' + name;
+    if (index.decks.includes(path)) manifest.decks.push('enc/' + name);
+    else if (enFiles.includes(path)) manifest.decks_en[JSON.parse(data).id] = 'enc/' + name;
+    else manifest.images[path] = 'enc/' + name;
   }
   const manifestName = opaque(key, '__manifest__');
   keep.add(manifestName);
@@ -96,7 +109,7 @@ function doEncrypt(newSalt) {
   let removed = 0;
   for (const f of readdirSync(ENC)) if (!keep.has(f)) { rmSync(join(ENC, f)); removed++; }
   writeFileSync(VAULT, JSON.stringify({ v: 1, kdf: 'PBKDF2-SHA256', iter: ITER, salt: salt.toString('base64'), manifest: 'enc/' + manifestName }, null, 2) + '\n');
-  console.log(`Cifrati ${files.size} file (${manifest.decks.length} mazzi, ${Object.keys(manifest.images).length} immagini): ${written} riscritti, ${unchanged} invariati, ${removed} rimossi.`);
+  console.log(`Cifrati ${files.size} file (${manifest.decks.length} mazzi, ${enFiles.length} traduzioni inglesi, ${Object.keys(manifest.images).length} immagini): ${written} riscritti, ${unchanged} invariati, ${removed} rimossi.`);
 }
 
 function doDecrypt() {
@@ -114,12 +127,16 @@ function doDecrypt() {
     writeFileSync(join(SRC, id + '.json'), deck);
     names.push(id + '.json');
   }
+  for (const [id, p] of Object.entries(manifest.decks_en || {})) {
+    mkdirSync(join(SRC, 'en'), { recursive: true });
+    writeFileSync(join(SRC, 'en', id + '.json'), decrypt(key, readFileSync(join(OUT, p))));
+  }
   for (const [src, p] of Object.entries(manifest.images)) {
     mkdirSync(dirname(join(SRC, src)), { recursive: true });
     writeFileSync(join(SRC, src), decrypt(key, readFileSync(join(OUT, p))));
   }
   writeFileSync(join(SRC, 'index.json'), JSON.stringify({ decks: names }, null, 2) + '\n');
-  console.log(`Ricostruiti in decks-src/: ${names.length} mazzi e ${Object.keys(manifest.images).length} immagini.`);
+  console.log(`Ricostruiti in decks-src/: ${names.length} mazzi, ${Object.keys(manifest.decks_en || {}).length} traduzioni inglesi e ${Object.keys(manifest.images).length} immagini.`);
 }
 
 const cmd = process.argv[2];

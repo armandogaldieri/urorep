@@ -34,7 +34,7 @@ Il repository è pubblico, ma i contenuti sono **cifrati con una password** (AES
 
 ### Regole per i contenuti
 
-- **Sempre in italiano**, anche se il documento è in inglese. Lascia in originale sigle e termini tecnici consolidati (es. PSA, HoLEP, IPSS), con la traduzione tra parentesi la prima volta se utile.
+- **Sempre in italiano** (versione principale), anche se il documento è in inglese. Lascia in originale sigle e termini tecnici consolidati (es. PSA, HoLEP, IPSS), con la traduzione tra parentesi la prima volta se utile.
 - Solo informazioni presenti nel documento: niente fatti aggiunti a memoria. Se un dato è numerico (soglie, percentuali, dosi), riportalo esattamente.
 - Usa `ref` per indicare dove si trova l'informazione (es. `"p. 12"`, `"Tab. 3"`, `"Raccomandazione 4.2"`).
 - Lezioni brevi: **8–12 carte** ciascuna, una lezione per capitolo o sezione logica, titolo breve (max ~30 caratteri).
@@ -42,6 +42,15 @@ Il repository è pubblico, ma i contenuti sono **cifrati con una password** (AES
 - Una domanda = un concetto. Distrattori plausibili, della stessa lunghezza e forma della risposta giusta; niente "tutte le precedenti".
 - `explain` breve (1–2 frasi) che spiega *perché*, utile anche quando si risponde bene.
 - Testo: `**grassetto**` e a capo con `\n` sono supportati; niente HTML.
+
+### Versione inglese (`decks-src/en/`)
+
+L'app ha una lingua per dispositivo (Impostazioni → Lingua, o il link sulla schermata della password). Interfaccia: `js/i18n.js` (dizionario con chiave = stringa italiana esatta; ogni nuova stringa in `app.js` va avvolta in `t('…')` e aggiunta a `EN`).
+
+- La traduzione di un mazzo sta in `decks-src/en/<id>.json`: **stessa struttura e stessi id** del mazzo italiano (lezioni, carte, schede, `see`, `answer` delle mcq e ordine delle opzioni, numero di distrattori dei cloze, `src` delle immagini, righe/colonne delle tabelle). `category` resta la chiave italiana (`Anatomia`, …): l'app la traduce. Cambiano solo i testi.
+- `validate-decks.mjs` controlla che ogni traduzione sia allineata; `vault.mjs encrypt` la cifra e la aggiunge a `decks_en` nel manifest.
+- Mazzi senza traduzione restano in italiano anche in modalità inglese. I progressi sono comuni alle due lingue.
+- Quando si corregge una carta italiana, correggere anche la traduzione (se esiste).
 
 ### Schede di ripasso (`review`)
 

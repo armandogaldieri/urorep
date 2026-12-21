@@ -1,6 +1,6 @@
 // Controlla tutti i mazzi in chiaro elencati in decks-src/index.json.  Uso: node tools/validate-decks.mjs
 // Con argomenti controlla solo quei file (anche se non ancora in index.json): node tools/validate-decks.mjs decks-src/x.json
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -101,6 +101,54 @@ for (const file of files) {
   if (errs.length) { failed = true; console.log(`✗ ${file}\n  - ${errs.join('\n  - ')}`); }
   else console.log(`✓ ${file}: "${d.title}" [${d.category} › ${d.topic}] — ${d.lessons.length} lezioni, ${n} carte${sheetIds.size ? `, ${sheetIds.size} schede (${images} figure), ${linked} carte collegate` : ''}`);
   for (const x of warn) console.log(`  ! ${x}`);
+}
+
+// traduzioni inglesi (decks-src/en/<id>.json): stessa struttura del mazzo italiano, testi tradotti
+const enDir = join(root, 'decks-src', 'en');
+if (existsSync(enDir)) for (const file of readdirSync(enDir).filter((f) => f.endsWith('.json')).sort()) {
+  if (process.argv.length > 2 && !files.includes(file)) continue;
+  const errs = [];
+  const itPath = join(root, 'decks-src', file);
+  if (!existsSync(itPath)) { console.log(`✗ en/${file}: manca il mazzo italiano corrispondente`); failed = true; continue; }
+  let it, en;
+  try { it = JSON.parse(readFileSync(itPath, 'utf8')); en = JSON.parse(readFileSync(join(enDir, file), 'utf8')); }
+  catch (e) { console.log(`✗ en/${file}: JSON non valido (${e.message})`); failed = true; continue; }
+  for (const f of ['id', 'category', 'topicOrder']) if (it[f] !== en[f]) errs.push(`"${f}" diverso dall'italiano (${JSON.stringify(en[f])} invece di ${JSON.stringify(it[f])})`);
+  for (const f of ['title', 'topic']) if (!en[f]) errs.push(`manca "${f}"`);
+  if ((it.lessons || []).length !== (en.lessons || []).length) errs.push('numero di lezioni diverso');
+  (it.lessons || []).forEach((l, li) => {
+    const m = (en.lessons || [])[li];
+    if (!m || m.id !== l.id) { errs.push(`lezione ${li + 1}: id diverso`); return; }
+    if (!m.title) errs.push(`lezione ${l.id}: manca title`);
+    if (l.cards.length !== (m.cards || []).length) { errs.push(`lezione ${l.id}: numero di carte diverso`); return; }
+    l.cards.forEach((c, ci) => {
+      const e = m.cards[ci], w = `carta ${c.id}`;
+      if (e.id !== c.id || e.type !== c.type) { errs.push(`${w}: id o tipo diverso in posizione ${ci + 1}`); return; }
+      if (e.see !== c.see) errs.push(`${w}: "see" diverso`);
+      if (c.type === 'mcq' && (e.answer !== c.answer || (e.options || []).length !== c.options.length || !e.question)) errs.push(`${w}: domanda, opzioni o risposta non corrispondono`);
+      if (c.type === 'truefalse' && (e.answer !== c.answer || !e.statement)) errs.push(`${w}: risposta vero/falso diversa`);
+      if (c.type === 'flashcard' && (!e.front || !e.back)) errs.push(`${w}: servono front e back`);
+      if (c.type === 'cloze' && ((e.text || '').match(/\{\{.+?\}\}/g) || []).length !== 1) errs.push(`${w}: serve esattamente uno spazio {{...}}`);
+      if (c.type === 'cloze' && (e.options || []).length !== (c.options || []).length) errs.push(`${w}: numero di distrattori diverso`);
+      for (const f of ['explain', 'ref']) if (!!c[f] !== !!e[f]) errs.push(`${w}: "${f}" presente in una sola lingua`);
+    });
+  });
+  const ir = it.review || [], er = en.review || [];
+  if (ir.length !== er.length) errs.push('numero di schede diverso');
+  else ir.forEach((r, ri) => {
+    const q = er[ri];
+    if (q.id !== r.id || q.lesson !== r.lesson || !q.title) { errs.push(`scheda ${r.id}: id, lezione o titolo non corrispondono`); return; }
+    if ((q.blocks || []).length !== r.blocks.length) { errs.push(`scheda ${r.id}: numero di blocchi diverso`); return; }
+    r.blocks.forEach((b, bi) => {
+      const x = q.blocks[bi];
+      if (x.type !== b.type) errs.push(`scheda ${r.id}, blocco ${bi + 1}: tipo diverso`);
+      else if (b.type === 'image' && x.src !== b.src) errs.push(`scheda ${r.id}, blocco ${bi + 1}: immagine diversa`);
+      else if (b.type === 'table' && ((x.rows || []).length !== (b.rows || []).length || (x.head || []).length !== (b.head || []).length)) errs.push(`scheda ${r.id}, blocco ${bi + 1}: tabella con righe o colonne diverse`);
+      else if (b.type === 'list' && (x.items || []).length !== (b.items || []).length) errs.push(`scheda ${r.id}, blocco ${bi + 1}: elenco con punti diversi`);
+    });
+  });
+  if (errs.length) { failed = true; console.log(`✗ en/${file}\n  - ${errs.slice(0, 12).join('\n  - ')}${errs.length > 12 ? `\n  - … e altri ${errs.length - 12}` : ''}`); }
+  else console.log(`✓ en/${file}: "${en.title}" [${en.topic}] — traduzione allineata`);
 }
 
 console.log(failed ? '\nCi sono errori da correggere.' : '\nOK');

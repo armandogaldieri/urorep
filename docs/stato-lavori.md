@@ -73,3 +73,7 @@ Fonte più autorevole: **Campbell-Walsh**; Hinman (atlante, tecnica passo-passo 
 | ~~Idrocele, varicocele, orchiectomia~~ FATTO | cap. 83 Surgery of the Scrotum (p. 2457); sezione "Varicocelectomy" (p. 1958) | Hinman 108, 109, 117 (p. 804–851); Glenn 53, 58, 59, 73 |
 
 Prima di ogni mazzo: chiedere all'utente conferma di category/topic se diversi da quelli qui sopra. Un mazzo per fonte principale (es. `anat-vescica`, `chir-rarp`), id carte `c1…` progressivi.
+
+## Versione inglese (21/12/2026)
+- FATTO: interfaccia completa in inglese (`js/i18n.js`, scelta in Impostazioni → Lingua o dalla schermata password), supporto a `decks-src/en/` in vault e validatore, v1.6.0 / cache v8. Tradotto il mazzo `benvenuto`.
+- DA FARE: tradurre gli altri 16 mazzi (~1900 carte), uno alla volta, validando ciascuno (`node tools/validate-decks.mjs`). Ricordarsi di aggiornare le traduzioni quando si correggono carte italiane.

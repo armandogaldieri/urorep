@@ -1,8 +1,9 @@
 import * as store from './store.js';
 import { schedule, nextInterval, formatInterval } from './srs.js';
 import * as sync from './sync.js';
+import { t, lang, setLang, loc } from './i18n.js';
 
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
 
@@ -53,7 +54,7 @@ const fmt = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').repla
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9%]+/g, ' ').trim();
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const plural = (n, one, many) => `${n} ${n === 1 ? t(one) : t(many)}`;
 // Colore per argomento: tonalità calde/verdi che stanno bene col giallo (niente blu/viola).
 const HUES = [28, 152, 192, 345, 172, 8, 120];
 const hue = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 997; return HUES[h % HUES.length]; };
@@ -198,8 +199,8 @@ function renderBlocks(blocks) {
       case 'image': {
         const url = imageURL(b.src);
         const pic = url
-          ? `<button class="rv-img" data-action="zoom" data-src="${esc(url)}" data-alt="${esc(b.alt || '')}" aria-label="Ingrandisci immagine"><img src="${esc(url)}" alt="${esc(b.alt || '')}"><span class="rv-zoom">${I.image}Ingrandisci</span></button>`
-          : `<div class="rv-img rv-loading" data-img="${esc(b.src)}">${I.image}<span>Caricamento figura…</span></div>`;
+          ? `<button class="rv-img" data-action="zoom" data-src="${esc(url)}" data-alt="${esc(b.alt || '')}" aria-label="${t('Ingrandisci immagine')}"><img src="${esc(url)}" alt="${esc(b.alt || '')}"><span class="rv-zoom">${I.image}${t('Ingrandisci')}</span></button>`
+          : `<div class="rv-img rv-loading" data-img="${esc(b.src)}">${I.image}<span>${t('Caricamento figura…')}</span></div>`;
         return `<figure class="rv-fig">${pic}${b.caption ? `<figcaption>${fmt(b.caption)}</figcaption>` : ''}</figure>`;
       }
       default: return '';
@@ -208,8 +209,8 @@ function renderBlocks(blocks) {
 }
 
 function sheetKinds(sh) {
-  const t = new Set(sh.blocks.map((b) => b.type));
-  return `${t.has('table') ? `<span class="kind">${I.notes}tabella</span>` : ''}${t.has('image') ? `<span class="kind">${I.image}figura</span>` : ''}`;
+  const ty = new Set(sh.blocks.map((b) => b.type));
+  return `${ty.has('table') ? `<span class="kind">${I.notes}${t('tabella')}</span>` : ''}${ty.has('image') ? `<span class="kind">${I.image}${t('figura')}</span>` : ''}`;
 }
 
 // scarica in anticipo le figure, così restano disponibili anche offline
@@ -246,8 +247,17 @@ async function loadRemoteDecks() {
       catch (e) { if (e.name === 'OperationError') { lockDevice(); if (!session) render(); return; } throw e; }
       locked = false;
       const list = [];
+      const en = lang === 'en' ? manifest.decks_en || {} : {};
       for (const p of manifest.decks) {
-        try { list.push(validateDeck(parseJSON(await fetchDecrypt(p)))); }
+        try {
+          const d = validateDeck(parseJSON(await fetchDecrypt(p)));
+          if (en[d.id]) {
+            try { list.push(validateDeck(parseJSON(await fetchDecrypt(en[d.id])))); continue; }
+            catch (e) { console.warn('Traduzione non valida', d.id, e); }
+          }
+          if (lang === 'en') d.untranslated = true;
+          list.push(d);
+        }
         catch (e) { console.warn('Mazzo non valido', p, e); }
       }
       setRemoteDecks(list);
@@ -279,6 +289,7 @@ function allDecks() {
 }
 
 const ck = (deck, card) => `${deck.id}:${card.id}`;
+const untranslated = () => remoteDecks.some((d) => d.untranslated);
 
 const CATS = ['Anatomia', 'Linee guida', 'Chirurgia'];
 const catOf = (d) => (typeof d.category === 'string' && d.category.trim()) || 'Altro';
@@ -315,7 +326,7 @@ function cardQuestion(c) {
 }
 function cardAnswer(c) {
   if (c.type === 'mcq') return c.options[c.answer];
-  if (c.type === 'truefalse') return c.answer ? 'Vero' : 'Falso';
+  if (c.type === 'truefalse') return c.answer ? t('Vero') : t('Falso');
   if (c.type === 'flashcard') return c.back;
   if (c.type === 'cloze') return parseCloze(c.text).answer;
   return '';
@@ -325,30 +336,30 @@ function renderDoubtSheet() {
   const it = findItem(doubtSheet.key);
   const d = store.getDoubt(doubtSheet.key);
   return `<div class="sheet-backdrop" data-action="doubt-close"></div>
-  <div class="sheet doubt-sheet" role="dialog" aria-label="Segnala un dubbio">
+  <div class="sheet doubt-sheet" role="dialog" aria-label="${t('Segnala un dubbio')}">
     <div class="sheet-grip"></div>
-    <div class="eyebrow">${d ? 'Dubbio segnalato' : 'Segnala un dubbio'}</div>
+    <div class="eyebrow">${d ? t('Dubbio segnalato') : t('Segnala un dubbio')}</div>
     ${it ? `<p class="doubt-q small">${fmt(cardQuestion(it.card))}</p>` : ''}
-    <label class="row-label" for="doubt-text">Cosa non ti convince?</label>
-    <textarea id="doubt-text" class="text-input doubt-text" rows="4" placeholder="Es. la risposta mi sembra diversa da quella del documento, la domanda è ambigua…">${esc(d?.note || '')}</textarea>
-    <p class="muted small">Lo ritrovi in <b>Impostazioni → Dubbi sulle domande</b>, pronto da mandare a Claude.</p>
-    <button class="btn primary block" data-action="doubt-save">${d ? 'Aggiorna dubbio' : 'Salva dubbio'}</button>
+    <label class="row-label" for="doubt-text">${t('Cosa non ti convince?')}</label>
+    <textarea id="doubt-text" class="text-input doubt-text" rows="4" placeholder="${t('Es. la risposta mi sembra diversa da quella del documento, la domanda è ambigua…')}">${esc(d?.note || '')}</textarea>
+    <p class="muted small">${t('Lo ritrovi in <b>Impostazioni → Dubbi sulle domande</b>, pronto da mandare a Claude.')}</p>
+    <button class="btn primary block" data-action="doubt-save">${d ? t('Aggiorna dubbio') : t('Salva dubbio')}</button>
     <div class="btn-row center">
-      <button class="link" data-action="doubt-close">Annulla</button>
-      ${d ? '<button class="link danger" data-action="doubt-remove">Elimina dubbio</button>' : ''}
+      <button class="link" data-action="doubt-close">${t('Annulla')}</button>
+      ${d ? `<button class="link danger" data-action="doubt-remove">${t('Elimina dubbio')}</button>` : ''}
     </div>
   </div>`;
 }
 function doubtsText(list) {
-  const lines = [`Dubbi urorep: ${plural(list.length, 'domanda', 'domande')} (${new Date().toLocaleDateString('it-IT')})`, ''];
+  const lines = [t('Dubbi urorep: {n} ({date})', { n: plural(list.length, 'domanda', 'domande'), date: new Date().toLocaleDateString(loc()) }), ''];
   list.forEach((d, i) => {
     const it = findItem(d.key);
-    lines.push(`${i + 1}. [${d.key}]${it ? ` ${it.deck.title} · ${it.lesson.title}${it.card.ref ? ` (${it.card.ref})` : ''}` : ' (carta non più presente)'}`);
+    lines.push(`${i + 1}. [${d.key}]${it ? ` ${it.deck.title} · ${it.lesson.title}${it.card.ref ? ` (${it.card.ref})` : ''}` : t(' (carta non più presente)')}`);
     if (it) {
-      lines.push(`D: ${plain(cardQuestion(it.card))}`);
-      lines.push(`R: ${plain(cardAnswer(it.card))}`);
+      lines.push(`${t('D: ')}${plain(cardQuestion(it.card))}`);
+      lines.push(`${t('R: ')}${plain(cardAnswer(it.card))}`);
     }
-    lines.push(`Dubbio: ${d.note ? plain(d.note) : '(nessuna nota)'}`, '');
+    lines.push(`${t('Dubbio: ')}${d.note ? plain(d.note) : t('(nessuna nota)')}`, '');
   });
   return lines.join('\n').trim();
 }
@@ -368,26 +379,26 @@ function renderDoubts() {
   const item = (d) => {
     const it = findItem(d.key);
     return `<li class="doubt-item ${d.done ? 'done' : ''}">
-      <div class="doubt-src">${it ? `${esc(it.deck.title)} · ${esc(it.lesson.title)}` : esc(d.key)} · ${new Date(d.ts).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}</div>
-      ${it ? `<div class="doubt-q">${fmt(cardQuestion(it.card))}</div><div class="doubt-a">Risposta: <b>${fmt(cardAnswer(it.card))}</b></div>` : '<div class="doubt-q muted">Questa carta non è più nei quiz.</div>'}
-      <div class="doubt-note">${d.note ? fmt(d.note) : '<span class="muted">Nessuna nota</span>'}</div>
+      <div class="doubt-src">${it ? `${esc(it.deck.title)} · ${esc(it.lesson.title)}` : esc(d.key)} · ${new Date(d.ts).toLocaleDateString(loc(), { day: 'numeric', month: 'short' })}</div>
+      ${it ? `<div class="doubt-q">${fmt(cardQuestion(it.card))}</div><div class="doubt-a">${t('Risposta:')} <b>${fmt(cardAnswer(it.card))}</b></div>` : `<div class="doubt-q muted">${t('Questa carta non è più nei quiz.')}</div>`}
+      <div class="doubt-note">${d.note ? fmt(d.note) : `<span class="muted">${t('Nessuna nota')}</span>`}</div>
       <div class="doubt-actions">
-        <button class="link" data-action="doubt-edit" data-key="${esc(d.key)}">Modifica</button>
-        <button class="link" data-action="doubt-done" data-key="${esc(d.key)}" data-v="${d.done ? '' : '1'}">${d.done ? 'Riapri' : 'Risolto'}</button>
-        <button class="link danger" data-action="doubt-delete" data-key="${esc(d.key)}">Elimina</button>
+        <button class="link" data-action="doubt-edit" data-key="${esc(d.key)}">${t('Modifica')}</button>
+        <button class="link" data-action="doubt-done" data-key="${esc(d.key)}" data-v="${d.done ? '' : '1'}">${d.done ? t('Riapri') : t('Risolto')}</button>
+        <button class="link danger" data-action="doubt-delete" data-key="${esc(d.key)}">${t('Elimina')}</button>
       </div>
     </li>`;
   };
-  return `${backBar('Dubbi sulle domande')}
+  return `${backBar(t('Dubbi sulle domande'))}
   <main class="screen">
-    ${all.length ? '' : `<div class="card center"><div class="empty-icon">${I.flag}</div><p><b>Nessun dubbio segnalato</b></p><p class="muted small">Durante un quiz tocca la bandierina in alto per segnalare una domanda che non ti convince.</p></div>`}
+    ${all.length ? '' : `<div class="card center"><div class="empty-icon">${I.flag}</div><p><b>${t('Nessun dubbio segnalato')}</b></p><p class="muted small">${t('Durante un quiz tocca la bandierina in alto per segnalare una domanda che non ti convince.')}</p></div>`}
     ${open.length ? `<section class="card">
-      <p class="small">Quando vuoi che Claude li ricontrolli, tocca <b>Copia per Claude</b> e incolla il testo nella chat.</p>
-      <button class="btn primary block" data-action="doubts-copy">${I.copy}Copia per Claude (${open.length})</button>
+      <p class="small">${t('Quando vuoi che Claude li ricontrolli, tocca <b>Copia per Claude</b> e incolla il testo nella chat.')}</p>
+      <button class="btn primary block" data-action="doubts-copy">${I.copy}${t('Copia per Claude ({n})', { n: open.length })}</button>
     </section>
-    <h2 class="section-title">Da chiarire</h2>
+    <h2 class="section-title">${t('Da chiarire')}</h2>
     <ul class="doubt-list">${open.map(item).join('')}</ul>` : ''}
-    ${done.length ? `<h2 class="section-title">Risolti</h2><ul class="doubt-list">${done.map(item).join('')}</ul>` : ''}
+    ${done.length ? `<h2 class="section-title">${t('Risolti')}</h2><ul class="doubt-list">${done.map(item).join('')}</ul>` : ''}
   </main>`;
 }
 function dueItems(items) {
@@ -397,7 +408,7 @@ function dueItems(items) {
 
 // ---------------------------------------------------------------- sessione
 function begin(opts) {
-  if (!opts.items.length) { toast('Nessuna carta disponibile.'); return; }
+  if (!opts.items.length) { toast(t('Nessuna carta disponibile.')); return; }
   session = {
     ...opts,
     queue: [...opts.items],
@@ -427,14 +438,14 @@ function startLesson(key, practice) {
 function startReview(topicName) {
   const pool = topicName ? topics().find((t) => t.key === topicName)?.items || [] : allItems();
   const due = dueItems(pool).sort((a, b) => store.state.cards[a.key].due - store.state.cards[b.key].due);
-  if (!due.length) { toast('Niente da ripassare: sei in pari!'); return; }
-  begin({ mode: 'review', title: 'Ripasso', items: shuffle(due.slice(0, store.state.prefs.reviewSize)) });
+  if (!due.length) { toast(t('Niente da ripassare: sei in pari!')); return; }
+  begin({ mode: 'review', title: t('Ripasso'), items: shuffle(due.slice(0, store.state.prefs.reviewSize)) });
 }
 
 function startExtra(topicName) {
   const pool = (topicName ? topics().find((t) => t.key === topicName)?.items || [] : allItems()).filter(isSeen);
-  if (!pool.length) { toast('Prima completa almeno una lezione.'); return; }
-  begin({ mode: 'practice', title: 'Allenamento extra', items: shuffle(pool).slice(0, 10) });
+  if (!pool.length) { toast(t('Prima completa almeno una lezione.')); return; }
+  begin({ mode: 'practice', title: t('Allenamento extra'), items: shuffle(pool).slice(0, 10) });
 }
 
 function parseCloze(text) {
@@ -543,20 +554,20 @@ function topbar() {
   return `<header class="topbar">
     <div class="brand">uro<span>rep</span></div>
     <div class="chips">
-      <span class="chip chip-flame ${st.doneToday ? '' : 'dim'}" title="Serie di giorni">${I.flame}${st.current}</span>
-      <span class="chip chip-xp" title="XP di oggi">${I.bolt}${today}</span>
+      <span class="chip chip-flame ${st.doneToday ? '' : 'dim'}" title="${t('Serie di giorni')}">${I.flame}${st.current}</span>
+      <span class="chip chip-xp" title="${t('XP di oggi')}">${I.bolt}${today}</span>
     </div>
   </header>`;
 }
 
 function nav(active) {
-  const item = (to, icon, label) => `<button class="nav-item ${active === to ? 'active' : ''}" data-action="nav" data-to="${to}">${icon}<span>${label}</span></button>`;
+  const item = (to, icon, label) => `<button class="nav-item ${active === to ? 'active' : ''}" data-action="nav" data-to="${to}">${icon}<span>${t(label)}</span></button>`;
   return `<nav class="nav">${item('home', I.home, 'Impara')}${item('notes', I.notes, 'Schede')}${item('stats', I.chart, 'Statistiche')}${item('settings', I.gear, 'Impostazioni')}</nav>`;
 }
 
 function backBar(title) {
   return `<header class="topbar">
-    <button class="icon-btn" data-action="back" aria-label="Indietro">${I.back}</button>
+    <button class="icon-btn" data-action="back" aria-label="${t('Indietro')}">${I.back}</button>
     <h1 class="topbar-title">${esc(title)}</h1>
     <span class="spacer"></span>
   </header>`;
@@ -570,7 +581,7 @@ function catNav(ts, badge) {
   const cur = inCat.find((t) => t.key === ui.topic[cat]) || inCat[0];
   const tabs = `<div class="cat-tabs" role="tablist">${cats.map((c) => {
     const n = ts.filter((t) => t.cat === c).reduce((a, t) => a + badge(t), 0);
-    return `<button class="cat-tab${c === cat ? ' on' : ''}" data-action="cat" data-cat="${esc(c)}">${esc(c)}${n ? `<i>${n}</i>` : ''}</button>`;
+    return `<button class="cat-tab${c === cat ? ' on' : ''}" data-action="cat" data-cat="${esc(c)}">${esc(t(c))}${n ? `<i>${n}</i>` : ''}</button>`;
   }).join('')}</div>`;
   return { cats, cat, inCat, cur, tabs };
 }
@@ -598,7 +609,7 @@ function renderNotes() {
       if (!sh.length) return '';
       const groups = d.lessons.map((l, li) => ({ l, li, items: sh.filter((r) => r.lesson === l.id) })).filter((g) => g.items.length);
       const loose = sh.filter((r) => !d.lessons.some((l) => l.id === r.lesson));
-      if (loose.length) groups.push({ l: { id: '', title: 'Generale' }, li: -1, items: loose });
+      if (loose.length) groups.push({ l: { id: '', title: t('Generale') }, li: -1, items: loose });
       return `<div class="doc-head">${I.book}<span>${esc(d.title)}</span></div>
         <div class="card note-list">${groups.map((g) => {
           const k = `${d.id}/${g.l.id}`, open = openNoteLessons.has(k) || groups.length === 1;
@@ -615,11 +626,11 @@ function renderNotes() {
         }).join('')}</div>`;
     }).join('');
   }
-  const empty = `<div class="card empty"><div class="empty-icon">${I.notes}</div><p><b>Nessuna scheda ${inCat.length ? 'in questo argomento' : `in ${esc(cat)}`}.</b></p><p class="muted small">Le schede arrivano insieme ai quiz preparati da Claude.</p></div>`;
+  const empty = `<div class="card empty"><div class="empty-icon">${I.notes}</div><p><b>${inCat.length ? t('Nessuna scheda in questo argomento.') : t('Nessuna scheda in {cat}.', { cat: esc(t(cat)) })}</b></p><p class="muted small">${t('Le schede arrivano insieme ai quiz preparati da Claude.')}</p></div>`;
 
-  return `${route.back ? backBar('Schede') : topbar()}
+  return `${route.back ? backBar(t('Schede')) : topbar()}
   <main class="screen">
-    ${route.back ? '' : `<h2 class="section-title first">Schede di ripasso</h2>`}
+    ${route.back ? '' : `<h2 class="section-title first">${t('Schede di ripasso')}</h2>`}
     ${tabs}
     ${inCat.length ? `<div class="topic-scroll">${chips}</div>` : ''}
     ${body || empty}
@@ -642,14 +653,14 @@ function renderNote() {
     <article class="card note-card">
       <h2 class="note-title">${esc(sh.title)}</h2>
       ${renderBlocks(sh.blocks)}
-      ${sh.ref ? `<div class="ref">Fonte: ${esc(sh.ref)}</div>` : ''}
+      ${sh.ref ? `<div class="ref">${t('Fonte: {ref}', { ref: esc(sh.ref) })}</div>` : ''}
     </article>
-    ${lesson ? `<button class="btn ghost block" data-action="start" data-key="${esc(`${deck.id}/${lesson.id}`)}" data-practice="${store.state.lessons[`${deck.id}/${lesson.id}`] ? '1' : ''}">${I.dumbbell}Esercitati: ${esc(lesson.title)}</button>
-    ${cards ? `<p class="muted small center">${plural(cards, 'domanda collegata', 'domande collegate')} a questa scheda</p>` : ''}` : ''}
+    ${lesson ? `<button class="btn ghost block" data-action="start" data-key="${esc(`${deck.id}/${lesson.id}`)}" data-practice="${store.state.lessons[`${deck.id}/${lesson.id}`] ? '1' : ''}">${I.dumbbell}${t('Esercitati: {title}', { title: esc(lesson.title) })}</button>
+    ${cards ? `<p class="muted small center">${plural(cards, 'domanda collegata', 'domande collegate')} ${t('a questa scheda')}</p>` : ''}` : ''}
     <div class="note-nav">
-      ${prev ? `<button class="btn ghost sm" data-action="note" data-deck="${esc(deck.id)}" data-id="${esc(prev.id)}" data-replace="1" data-swipe="prev">${I.back}Precedente</button>` : '<span></span>'}
+      ${prev ? `<button class="btn ghost sm" data-action="note" data-deck="${esc(deck.id)}" data-id="${esc(prev.id)}" data-replace="1" data-swipe="prev">${I.back}${t('Precedente')}</button>` : '<span></span>'}
       <span class="muted small">${i + 1} / ${list.length}</span>
-      ${nxt ? `<button class="btn ghost sm" data-action="note" data-deck="${esc(deck.id)}" data-id="${esc(nxt.id)}" data-replace="1" data-swipe="next">Successiva${I.next}</button>` : '<span></span>'}
+      ${nxt ? `<button class="btn ghost sm" data-action="note" data-deck="${esc(deck.id)}" data-id="${esc(nxt.id)}" data-replace="1" data-swipe="next">${t('Successiva')}${I.next}</button>` : '<span></span>'}
     </div>
   </main>`;
 }
@@ -658,14 +669,15 @@ function renderLock() {
   return `<main class="lock">
     <div class="lock-badge">${I.lock}</div>
     <div class="brand lock-brand">uro<span>rep</span></div>
-    <p class="muted">Inserisci la password per accedere a quiz e schede.</p>
+    <p class="muted">${t('Inserisci la password per accedere a quiz e schede.')}</p>
     <form class="lock-form" data-submit="unlock" autocomplete="on">
       <input type="text" name="username" value="urorep" autocomplete="username" hidden>
       <input id="vault-pw" name="password" class="text-input" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required ${unlock.busy ? 'disabled' : ''}>
       ${unlock.error ? `<p class="small error">${esc(unlock.error)}</p>` : ''}
-      <button class="btn primary block" type="submit" ${unlock.busy ? 'disabled' : ''}>${unlock.busy ? 'Verifico…' : 'Entra'}</button>
+      <button class="btn primary block" type="submit" ${unlock.busy ? 'disabled' : ''}>${unlock.busy ? t('Verifico…') : t('Entra')}</button>
     </form>
-    <p class="muted small">Serve una sola volta su questo dispositivo. I tuoi progressi restano solo tuoi.</p>
+    <p class="muted small">${t('Serve una sola volta su questo dispositivo. I tuoi progressi restano solo tuoi.')}</p>
+    <button class="link lang-link" data-action="lang" data-v="${lang === 'en' ? 'it' : 'en'}">${lang === 'en' ? 'Italiano' : 'English'}</button>
   </main>`;
 }
 
@@ -692,20 +704,20 @@ async function tryUnlock(pw) {
     render();
     backgroundSync();
   } catch (e) {
-    unlock = { busy: false, error: e.name === 'OperationError' ? 'Password errata, riprova.' : 'Non riesco a verificare la password: controlla la connessione.' };
+    unlock = { busy: false, error: e.name === 'OperationError' ? t('Password errata, riprova.') : t('Non riesco a verificare la password: controlla la connessione.') };
     render();
     document.getElementById('vault-pw')?.focus();
   }
 }
 
 function renderZoom() {
-  return `<div class="lightbox ${zoom.big ? 'big' : ''}" role="dialog" aria-label="Immagine">
+  return `<div class="lightbox ${zoom.big ? 'big' : ''}" role="dialog" aria-label="${t('Immagine')}">
     <div class="lb-bar">
-      <button class="icon-btn lb-btn" data-action="zoom-toggle" aria-label="${zoom.big ? 'Adatta allo schermo' : 'Ingrandisci'}">${zoom.big ? '−' : '+'}</button>
-      <button class="icon-btn lb-btn" data-action="zoom-close" aria-label="Chiudi">${I.close}</button>
+      <button class="icon-btn lb-btn" data-action="zoom-toggle" aria-label="${zoom.big ? t('Adatta allo schermo') : t('Ingrandisci')}">${zoom.big ? '−' : '+'}</button>
+      <button class="icon-btn lb-btn" data-action="zoom-close" aria-label="${t('Chiudi')}">${I.close}</button>
     </div>
     <div class="lb-scroll" data-action="zoom-bg"><img src="${esc(zoom.src)}" alt="${esc(zoom.alt)}" data-action="zoom-toggle"></div>
-    <div class="lb-hint">Tocca l'immagine per ${zoom.big ? 'rimpicciolire' : 'ingrandire'}${zoom.big ? ' · scorri per esplorare' : ''}</div>
+    <div class="lb-hint">${zoom.big ? t('Tocca l\'immagine per rimpicciolire · scorri per esplorare') : t('Tocca l\'immagine per ingrandire')}</div>
   </div>`;
 }
 
@@ -724,7 +736,7 @@ function renderHome() {
   const st = store.streakInfo();
   const due = dueItems(ts.flatMap((t) => t.items)).length;
   const seen = ts.flatMap((t) => t.items).filter(isSeen).length;
-  const goalMsg = today >= goal ? 'Obiettivo raggiunto, ottimo lavoro!' : today === 0 ? (st.current ? `Studia oggi per non perdere la serie di ${st.current} giorni.` : 'Inizia una lezione per avviare la tua serie.') : `Ancora ${goal - today} XP per l'obiettivo.`;
+  const goalMsg = today >= goal ? t('Obiettivo raggiunto, ottimo lavoro!') : today === 0 ? (st.current ? t('Studia oggi per non perdere la serie di {n} giorni.', { n: st.current }) : t('Inizia una lezione per avviare la tua serie.')) : t('Ancora {n} XP per l\'obiettivo.', { n: goal - today });
 
   const { cat, inCat, cur, tabs } = catNav(ts, (t) => dueItems(t.items).length);
   const topicCards = topicChips(inCat, cur, (t) => {
@@ -737,7 +749,7 @@ function renderHome() {
     <section class="card goal-card">
       <div class="goal-ring">${ring(today, goal, 72)}<span class="goal-num">${Math.min(100, Math.round((today / goal) * 100))}%</span></div>
       <div>
-        <div class="eyebrow">Obiettivo di oggi</div>
+        <div class="eyebrow">${t('Obiettivo di oggi')}</div>
         <div class="goal-value">${today} / ${goal} XP</div>
         <div class="muted small">${goalMsg}</div>
       </div>
@@ -746,19 +758,19 @@ function renderHome() {
     <section class="card review-card">
       <div class="review-icon">${I.cards}</div>
       <div class="review-body">
-        <div class="eyebrow">Ripasso</div>
-        <div class="review-title">${due ? plural(due, 'carta da ripassare', 'carte da ripassare') : 'Sei in pari'}</div>
-        <div class="muted small">${due ? 'Le carte tornano quando stai per dimenticarle.' : seen ? 'Nessuna carta in scadenza adesso.' : 'Le carte arrivano qui dopo le lezioni.'}</div>
+        <div class="eyebrow">${t('Ripasso')}</div>
+        <div class="review-title">${due ? plural(due, 'carta da ripassare', 'carte da ripassare') : t('Sei in pari')}</div>
+        <div class="muted small">${due ? t('Le carte tornano quando stai per dimenticarle.') : seen ? t('Nessuna carta in scadenza adesso.') : t('Le carte arrivano qui dopo le lezioni.')}</div>
       </div>
-      ${due ? `<button class="btn primary sm" data-action="review">Ripassa</button>` : seen ? `<button class="btn ghost sm" data-action="extra">${I.dumbbell}Extra</button>` : ''}
+      ${due ? `<button class="btn primary sm" data-action="review">${t('Ripassa')}</button>` : seen ? `<button class="btn ghost sm" data-action="extra">${I.dumbbell}Extra</button>` : ''}
     </section>
 
     ${tabs}
     ${inCat.length ? `<div class="topic-scroll">${topicCards}</div>${topicPath(cur)}` : `
       <div class="card empty">
         <div class="empty-icon">${I.book}</div>
-        <p><b>Ancora niente in ${esc(cat)}.</b></p>
-        <p class="muted small">Manda i tuoi PDF a Claude: preparerà i quiz e li troverai qui. Puoi anche importare un file di quiz da Impostazioni.</p>
+        <p><b>${t('Ancora niente in {cat}.', { cat: esc(t(cat)) })}</b></p>
+        <p class="muted small">${t('Manda i tuoi PDF a Claude: preparerà i quiz e li troverai qui. Puoi anche importare un file di quiz da Impostazioni.')}</p>
       </div>`}
   </main>
   ${nav('home')}
@@ -774,13 +786,13 @@ function uiState() {
 }
 function setUi(fn) { const u = uiState(); fn(u); localStorage.setItem(UI_KEY, JSON.stringify(u)); }
 
-function topicPath(t) {
-  const due = dueItems(t.items).length;
-  const seen = t.items.filter(isSeen).length;
-  const firstTodo = t.lessons.find((l) => !store.state.lessons[l.key]?.done);
+function topicPath(tp) {
+  const due = dueItems(tp.items).length;
+  const seen = tp.items.filter(isSeen).length;
+  const firstTodo = tp.lessons.find((l) => !store.state.lessons[l.key]?.done);
   let n = 0;
-  const path = t.decks.map((d) => {
-    const nodes = t.lessons.filter((l) => l.deck.id === d.id).map((l) => {
+  const path = tp.decks.map((d) => {
+    const nodes = tp.lessons.filter((l) => l.deck.id === d.id).map((l) => {
       const done = !!store.state.lessons[l.key]?.done;
       const current = firstTodo && firstTodo.key === l.key;
       const off = OFFSETS[n++ % OFFSETS.length];
@@ -792,13 +804,13 @@ function topicPath(t) {
       </div>`;
     }).join('');
     const ns = sheetsOf(d).length;
-    return `<div class="doc-head">${I.book}<span>${esc(d.title)}</span>${ns ? `<button class="doc-notes" data-action="notes-topic" data-topic="${esc(t.key)}">${I.notes}${ns} schede</button>` : ''}</div><div class="path">${nodes}</div>`;
+    return `<div class="doc-head">${I.book}<span>${esc(d.title)}</span>${ns ? `<button class="doc-notes" data-action="notes-topic" data-topic="${esc(tp.key)}">${I.notes}${t('{n} schede', { n: ns })}</button>` : ''}</div><div class="path">${nodes}</div>`;
   }).join('');
-  return `<div style="--h:${hue(t.name)}">
+  return `<div style="--h:${hue(tp.name)}">
     <section class="card topic-hero">
-      <div><div class="eyebrow">${esc(t.name)}</div><div class="goal-value">${seen} / ${t.items.length} carte</div>
-      <div class="muted small">${plural(t.lessons.filter((l) => store.state.lessons[l.key]?.done).length, 'lezione completata', 'lezioni completate')} su ${t.lessons.length}</div></div>
-      ${due ? `<button class="btn primary sm" data-action="review" data-topic="${esc(t.key)}">Ripassa ${due}</button>` : seen ? `<button class="btn ghost sm" data-action="extra" data-topic="${esc(t.key)}">${I.dumbbell}Extra</button>` : ''}
+      <div><div class="eyebrow">${esc(tp.name)}</div><div class="goal-value">${t('{a} / {b} carte', { a: seen, b: tp.items.length })}</div>
+      <div class="muted small">${plural(tp.lessons.filter((l) => store.state.lessons[l.key]?.done).length, 'lezione completata', 'lezioni completate')} ${t('su {n}', { n: tp.lessons.length })}</div></div>
+      ${due ? `<button class="btn primary sm" data-action="review" data-topic="${esc(tp.key)}">${t('Ripassa {n}', { n: due })}</button>` : seen ? `<button class="btn ghost sm" data-action="extra" data-topic="${esc(tp.key)}">${I.dumbbell}Extra</button>` : ''}
     </section>
     ${path}
   </div>`;
@@ -810,18 +822,18 @@ function renderSheet() {
   const info = store.state.lessons[entry.key];
   const counts = {};
   for (const c of entry.lesson.cards) counts[c.type] = (counts[c.type] || 0) + 1;
-  const names = { flashcard: 'flashcard', mcq: 'scelta multipla', truefalse: 'vero/falso', cloze: 'completamento' };
+  const names = { flashcard: t('flashcard'), mcq: t('scelta multipla'), truefalse: t('vero/falso'), cloze: t('completamento') };
   return `<div class="sheet-backdrop" data-action="sheet-close"></div>
   <div class="sheet" role="dialog" aria-label="${esc(entry.lesson.title)}">
     <div class="sheet-grip"></div>
     <div class="eyebrow">${esc(entry.deck.title)}</div>
     <h2 class="sheet-title">${esc(entry.lesson.title)}</h2>
     <p class="muted small">${plural(entry.lesson.cards.length, 'esercizio', 'esercizi')}: ${Object.entries(counts).map(([k, v]) => `${v} ${names[k]}`).join(', ')}</p>
-    ${info ? `<p class="small">Completata · migliore precisione <b>${info.best}%</b></p>` : ''}
-    <button class="btn primary block" data-action="start" data-key="${esc(entry.key)}" ${info ? 'data-practice="1"' : ''}>${info ? 'Ripeti lezione' : 'Inizia lezione'}</button>
+    ${info ? `<p class="small">${t('Completata · migliore precisione <b>{n}%</b>', { n: info.best })}</p>` : ''}
+    <button class="btn primary block" data-action="start" data-key="${esc(entry.key)}" ${info ? 'data-practice="1"' : ''}>${info ? t('Ripeti lezione') : t('Inizia lezione')}</button>
     ${(() => {
       const ls = sheetsOf(entry.deck).filter((r) => r.lesson === entry.lesson.id);
-      return ls.length ? `<button class="btn ghost block sheet-notes" data-action="note" data-deck="${esc(entry.deck.id)}" data-id="${esc(ls[0].id)}">${I.notes}${ls.length === 1 ? `Scheda: ${esc(ls[0].title)}` : `Ripassa le ${ls.length} schede`}</button>` : '';
+      return ls.length ? `<button class="btn ghost block sheet-notes" data-action="note" data-deck="${esc(entry.deck.id)}" data-id="${esc(ls[0].id)}">${I.notes}${ls.length === 1 ? t('Scheda: {title}', { title: esc(ls[0].title) }) : t('Ripassa le {n} schede', { n: ls.length })}</button>` : '';
     })()}
   </div>`;
 }
@@ -836,7 +848,7 @@ function renderSession() {
   let body = '', foot = '';
 
   if (c.type === 'mcq') {
-    body = `<div class="q-kind">Scegli la risposta corretta</div>
+    body = `<div class="q-kind">${t('Scegli la risposta corretta')}</div>
       <h2 class="q-text">${fmt(c.question)}</h2>
       <div class="opts">${s.order.map((oi, k) => {
         let cls = '';
@@ -851,48 +863,48 @@ function renderSession() {
       else if (s.sel === v) cls = 'sel';
       return `<button class="opt tf ${cls}" data-action="pick" data-v="${v}" ${s.checked ? 'disabled' : ''}>${v === 'true' ? I.check : I.x}<span>${label}</span></button>`;
     };
-    body = `<div class="q-kind">Vero o falso?</div><h2 class="q-text">${fmt(c.statement)}</h2><div class="tf-row">${b('true', 'Vero')}${b('false', 'Falso')}</div>`;
+    body = `<div class="q-kind">${t('Vero o falso?')}</div><h2 class="q-text">${fmt(c.statement)}</h2><div class="tf-row">${b('true', t('Vero'))}${b('false', t('Falso'))}</div>`;
   } else if (c.type === 'cloze') {
     const z = parseCloze(c.text);
     const blankCls = s.checked ? (s.checked.correct ? 'ok' : 'bad') : s.sel ? 'filled' : '';
     const filled = s.bank ? (s.sel ? esc(s.sel) : '&nbsp;') : null;
-    body = `<div class="q-kind">Completa la frase</div>
+    body = `<div class="q-kind">${t('Completa la frase')}</div>
       <p class="cloze">${fmt(z.before)}${s.bank ? `<span class="blank ${blankCls}">${filled}</span>` : `<span class="blank ${blankCls}">${s.checked ? esc(s.sel) : '…'}</span>`}${fmt(z.after)}</p>
       ${s.bank
         ? `<div class="bank">${s.bank.map((w, i) => `<button class="word ${s.sel === w ? 'used' : ''}" data-action="word" data-i="${i}" ${s.checked ? 'disabled' : ''}>${esc(w)}</button>`).join('')}</div>`
-        : `<input id="cloze-input" class="answer-input ${blankCls}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Scrivi la parola mancante" value="${esc(s.sel || '')}" ${s.checked ? 'disabled' : ''}>`}`;
+        : `<input id="cloze-input" class="answer-input ${blankCls}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${t('Scrivi la parola mancante')}" value="${esc(s.sel || '')}" ${s.checked ? 'disabled' : ''}>`}`;
   } else if (c.type === 'flashcard') {
-    body = `<div class="q-kind">Flashcard</div>
+    body = `<div class="q-kind">${t('Flashcard')}</div>
       <div class="flash ${s.revealed ? 'revealed' : ''}" ${s.revealed ? '' : 'data-action="reveal"'}>
         <div class="flash-front">${fmt(c.front)}</div>
-        ${s.revealed ? `<div class="flash-back">${fmt(c.back)}${c.explain ? `<div class="flash-explain">${fmt(c.explain)}</div>` : ''}${c.ref ? `<div class="ref">${esc(c.ref)}</div>` : ''}</div>` : `<div class="flash-hint">Pensa alla risposta, poi tocca la carta</div>`}
+        ${s.revealed ? `<div class="flash-back">${fmt(c.back)}${c.explain ? `<div class="flash-explain">${fmt(c.explain)}</div>` : ''}${c.ref ? `<div class="ref">${esc(c.ref)}</div>` : ''}</div>` : `<div class="flash-hint">${t('Pensa alla risposta, poi tocca la carta')}</div>`}
       </div>`;
   }
 
   if (c.type === 'flashcard') {
-    if (!s.revealed) foot = `<button class="btn primary block" data-action="reveal">Mostra risposta</button>`;
+    if (!s.revealed) foot = `<button class="btn primary block" data-action="reveal">${t('Mostra risposta')}</button>`;
     else {
       const prev = store.state.cards[it.key];
-      const lbl = ['Non sapevo', 'Difficile', 'Bene', 'Facile'];
+      const lbl = ['Non sapevo', 'Difficile', 'Bene', 'Facile'].map((x) => t(x));
       foot = `<div class="grades">${lbl.map((l, g) => `<button class="grade g${g}" data-action="grade" data-g="${g}"><b>${l}</b><small>${formatInterval(nextInterval(prev && prev.reps ? prev : null, g))}</small></button>`).join('')}</div>`;
     }
   } else if (!s.checked) {
-    foot = `<button class="btn primary block" data-action="check" id="check-btn" ${s.sel == null || s.sel === '' ? 'disabled' : ''}>Verifica</button>`;
+    foot = `<button class="btn primary block" data-action="check" id="check-btn" ${s.sel == null || s.sel === '' ? 'disabled' : ''}>${t('Verifica')}</button>`;
   } else {
     const ok = s.checked.correct;
     let answer = '';
     if (!ok) {
       if (c.type === 'mcq') answer = fmt(c.options[c.answer]);
-      if (c.type === 'truefalse') answer = c.answer ? 'Vero' : 'Falso';
+      if (c.type === 'truefalse') answer = c.answer ? t('Vero') : t('Falso');
       if (c.type === 'cloze') answer = esc(parseCloze(c.text).answer);
     }
-    const praise = pick(['Ottimo!', 'Esatto!', 'Perfetto!', 'Bravo!', 'Giusto!']);
+    const praise = t(pick(['Ottimo!', 'Esatto!', 'Perfetto!', 'Bravo!', 'Giusto!']));
     foot = `<div class="feedback ${ok ? 'ok' : 'bad'}">
-      <div class="fb-head">${ok ? I.check : I.x}<span>${ok ? praise : 'Non proprio'}</span></div>
-      ${!ok ? `<div class="fb-answer">Risposta corretta: <b>${answer}</b></div>` : ''}
+      <div class="fb-head">${ok ? I.check : I.x}<span>${ok ? praise : t('Non proprio')}</span></div>
+      ${!ok ? `<div class="fb-answer">${t('Risposta corretta:')} <b>${answer}</b></div>` : ''}
       ${c.explain ? `<div class="fb-explain">${fmt(c.explain)}</div>` : ''}
       ${c.ref ? `<div class="ref">${esc(c.ref)}</div>` : ''}
-      <button class="btn ${ok ? 'ok' : 'bad'} block" data-action="next" id="next-btn">Continua</button>
+      <button class="btn ${ok ? 'ok' : 'bad'} block" data-action="next" id="next-btn">${t('Continua')}</button>
     </div>`;
   }
 
@@ -909,7 +921,7 @@ function renderSession() {
     peek = `<section class="peek ${open ? 'open' : ''}" id="peek">
       <button class="peek-head" data-action="peek-toggle" aria-expanded="${open}">
         <span class="peek-ic">${I.notes}</span>
-        <span class="peek-title"><small>Mini ripasso</small><b>${esc(sh.title)}</b></span>
+        <span class="peek-title"><small>${t('Mini ripasso')}</small><b>${esc(sh.title)}</b></span>
         <span class="peek-chev">${I.down}</span>
       </button>
       ${open ? `<div class="peek-body">${renderBlocks(sh.blocks)}${sh.ref ? `<div class="ref">${esc(sh.ref)}</div>` : ''}</div>` : ''}
@@ -918,13 +930,13 @@ function renderSession() {
 
   return `<div class="session">
     <header class="s-top">
-      <button class="icon-btn" data-action="quit" aria-label="Esci">${I.close}</button>
+      <button class="icon-btn" data-action="quit" aria-label="${t('Esci')}">${I.close}</button>
       <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div class="bar-fill" style="width:${pct}%"></div></div>
-      <button class="icon-btn flag-btn ${store.getDoubt(it.key) ? 'on' : ''}" data-action="doubt" aria-label="Segnala un dubbio su questa domanda" title="Segnala un dubbio">${I.flag}</button>
+      <button class="icon-btn flag-btn ${store.getDoubt(it.key) ? 'on' : ''}" data-action="doubt" aria-label="${t('Segnala un dubbio su questa domanda')}" title="${t('Segnala un dubbio')}">${I.flag}</button>
       ${s.combo >= 3 ? `<span class="combo">${I.flame}${s.combo}</span>` : `<span class="combo ghost"></span>`}
     </header>
     <main class="s-body">
-      ${retry ? `<div class="retry-tag">Riproviamo</div>` : ''}
+      ${retry ? `<div class="retry-tag">${t('Riproviamo')}</div>` : ''}
       ${body}
       ${peek}
       <div class="s-src">${esc(it.deck.title)} · ${esc(it.lesson.title)}</div>
@@ -938,20 +950,20 @@ function renderSummary() {
   const mm = Math.floor(s.elapsed / 60000), ss = String(Math.floor((s.elapsed % 60000) / 1000)).padStart(2, '0');
   const streakUp = !s.streakBefore.doneToday && s.streakAfter.doneToday;
   const goalUp = !s.goalBefore && s.goalAfter;
-  const title = s.mode === 'review' ? 'Ripasso completato!' : s.mode === 'practice' ? 'Allenamento completato!' : 'Lezione completata!';
+  const title = t(s.mode === 'review' ? 'Ripasso completato!' : s.mode === 'practice' ? 'Allenamento completato!' : 'Lezione completata!');
   return `<div class="summary">
     <div class="sum-badge">${I.trophy}</div>
     <h1>${title}</h1>
     <p class="muted">${esc(s.title)}</p>
     <div class="tiles">
       <div class="tile t-xp"><div class="tile-label">XP</div><div class="tile-val">${I.bolt}+${s.xp}</div></div>
-      <div class="tile t-acc"><div class="tile-label">Precisione</div><div class="tile-val">${s.acc}%</div></div>
-      <div class="tile t-time"><div class="tile-label">Tempo</div><div class="tile-val">${mm}:${ss}</div></div>
+      <div class="tile t-acc"><div class="tile-label">${t('Precisione')}</div><div class="tile-val">${s.acc}%</div></div>
+      <div class="tile t-time"><div class="tile-label">${t('Tempo')}</div><div class="tile-val">${mm}:${ss}</div></div>
     </div>
-    ${streakUp ? `<div class="banner flame">${I.flame}<span>Serie di <b>${plural(s.streakAfter.current, 'giorno', 'giorni')}</b>!</span></div>` : ''}
-    ${goalUp ? `<div class="banner goal">${I.star}<span>Obiettivo giornaliero raggiunto!</span></div>` : ''}
-    ${s.acc === 100 ? `<p class="muted small">Tutto giusto al primo colpo: +5 XP bonus.</p>` : ''}
-    <button class="btn primary block" data-action="summary-done" id="next-btn">Continua</button>
+    ${streakUp ? `<div class="banner flame">${I.flame}<span>${t('Serie di <b>{n}</b>!', { n: plural(s.streakAfter.current, 'giorno', 'giorni') })}</span></div>` : ''}
+    ${goalUp ? `<div class="banner goal">${I.star}<span>${t('Obiettivo giornaliero raggiunto!')}</span></div>` : ''}
+    ${s.acc === 100 ? `<p class="muted small">${t('Tutto giusto al primo colpo: +5 XP bonus.')}</p>` : ''}
+    <button class="btn primary block" data-action="summary-done" id="next-btn">${t('Continua')}</button>
   </div>`;
 }
 
@@ -965,7 +977,7 @@ function renderStats() {
   const days = [];
   for (let i = 6; i >= 0; i--) {
     const ts = Date.now() - i * store.DAY;
-    days.push({ key: store.dayKey(ts), label: new Date(ts).toLocaleDateString('it-IT', { weekday: 'short' }).slice(0, 3), xp: byDay[store.dayKey(ts)] || 0, today: i === 0 });
+    days.push({ key: store.dayKey(ts), label: new Date(ts).toLocaleDateString(loc(), { weekday: 'short' }).slice(0, 3), xp: byDay[store.dayKey(ts)] || 0, today: i === 0 });
   }
   const week = days.reduce((a, d) => a + d.xp, 0);
 
@@ -988,30 +1000,30 @@ function renderStats() {
   for (let i = 0; i < 7; i++) {
     const end = store.dayStart(Date.now()) + (i + 1) * store.DAY;
     const start = i === 0 ? -Infinity : end - store.DAY;
-    upcoming.push({ label: i === 0 ? 'Oggi' : i === 1 ? 'Domani' : new Date(end - 1).toLocaleDateString('it-IT', { weekday: 'long' }), n: cards.filter((c) => c.due >= start && c.due < end).length });
+    upcoming.push({ label: i === 0 ? t('Oggi') : i === 1 ? t('Domani') : new Date(end - 1).toLocaleDateString(loc(), { weekday: 'long' }), n: cards.filter((c) => c.due >= start && c.due < end).length });
   }
 
   return `${topbar()}
   <main class="screen">
-    <h2 class="section-title first">Statistiche</h2>
+    <h2 class="section-title first">${t('Statistiche')}</h2>
     <div class="stat-grid">
-      <div class="card stat"><div class="stat-ic flame">${I.flame}</div><div class="stat-val">${st.current}</div><div class="stat-lbl">serie attuale</div></div>
-      <div class="card stat"><div class="stat-ic flame">${I.trophy}</div><div class="stat-val">${st.best}</div><div class="stat-lbl">record serie</div></div>
-      <div class="card stat"><div class="stat-ic xp">${I.bolt}</div><div class="stat-val">${store.totalXP()}</div><div class="stat-lbl">XP totali</div></div>
-      <div class="card stat"><div class="stat-ic pr">${I.cards}</div><div class="stat-val">${cards.length}<small>/${items.length}</small></div><div class="stat-lbl">carte studiate</div></div>
+      <div class="card stat"><div class="stat-ic flame">${I.flame}</div><div class="stat-val">${st.current}</div><div class="stat-lbl">${t('serie attuale')}</div></div>
+      <div class="card stat"><div class="stat-ic flame">${I.trophy}</div><div class="stat-val">${st.best}</div><div class="stat-lbl">${t('record serie')}</div></div>
+      <div class="card stat"><div class="stat-ic xp">${I.bolt}</div><div class="stat-val">${store.totalXP()}</div><div class="stat-lbl">${t('XP totali')}</div></div>
+      <div class="card stat"><div class="stat-ic pr">${I.cards}</div><div class="stat-val">${cards.length}<small>/${items.length}</small></div><div class="stat-lbl">${t('carte studiate')}</div></div>
     </div>
     <section class="card">
-      <div class="chart-head"><div><div class="eyebrow">XP ultimi 7 giorni</div><div class="goal-value">${week} XP</div></div><span class="legend-goal">obiettivo ${store.state.prefs.goal}</span></div>
-      <svg class="chart" viewBox="-4 0 ${W + 8} ${H}" role="img" aria-label="XP degli ultimi 7 giorni">
+      <div class="chart-head"><div><div class="eyebrow">${t('XP ultimi 7 giorni')}</div><div class="goal-value">${week} XP</div></div><span class="legend-goal">${t('obiettivo {n}', { n: store.state.prefs.goal })}</span></div>
+      <svg class="chart" viewBox="-4 0 ${W + 8} ${H}" role="img" aria-label="${t('XP degli ultimi 7 giorni')}">
         <line x1="-4" x2="${W + 4}" y1="${goalY}" y2="${goalY}" class="goal-line"/>
         <line x1="-4" x2="${W + 4}" y1="${H - padB}" y2="${H - padB}" class="base-line"/>
         ${bars}
       </svg>
     </section>
     <section class="card">
-      <div class="eyebrow">Prossimi ripassi</div>
+      <div class="eyebrow">${t('Prossimi ripassi')}</div>
       <ul class="upcoming">${upcoming.map((u) => `<li><span>${u.label}</span><b>${u.n ? plural(u.n, 'carta', 'carte') : '—'}</b></li>`).join('')}</ul>
-      <p class="muted small">${plural(mature, 'carta consolidata', 'carte consolidate')} (intervallo di 3+ settimane).</p>
+      <p class="muted small">${plural(mature, 'carta consolidata', 'carte consolidate')} ${t('(intervallo di 3+ settimane).')}</p>
     </section>
   </main>
   ${nav('stats')}`;
@@ -1027,80 +1039,86 @@ function renderSettings() {
   const seg = (action, values, current, suffix = '') => `<div class="seg">${values.map((v) => `<button class="${v === current ? 'on' : ''}" data-action="${action}" data-v="${v}">${v}${suffix}</button>`).join('')}</div>`;
   const imported = Object.values(store.imported.decks);
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  const last = store.local.lastSync ? new Date(store.local.lastSync).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : 'mai';
+  const last = store.local.lastSync ? new Date(store.local.lastSync).toLocaleString(loc(), { dateStyle: 'short', timeStyle: 'short' }) : t('mai');
 
   return `${topbar()}
   <main class="screen">
-    <h2 class="section-title first">Impostazioni</h2>
+    <h2 class="section-title first">${t('Impostazioni')}</h2>
 
     <section class="card">
-      <div class="row-label">Obiettivo giornaliero</div>
+      <div class="row-label">${t('Lingua')}</div>
+      <div class="seg">${[['it', 'Italiano'], ['en', 'English']].map(([v, l]) => `<button class="${lang === v ? 'on' : ''}" data-action="lang" data-v="${v}">${l}</button>`).join('')}</div>
+      <p class="small muted">${t('La lingua vale per l\'app e per i contenuti già tradotti; i progressi sono gli stessi nelle due lingue.')}${lang === 'en' && untranslated() ? ' ' + t('Contenuti non ancora tradotti in inglese: restano in italiano.') : ''}</p>
+    </section>
+
+    <section class="card">
+      <div class="row-label">${t('Obiettivo giornaliero')}</div>
       ${seg('goal', [10, 20, 30, 50, 80], p.goal, ' XP')}
-      <div class="row-label">Carte per ripasso</div>
+      <div class="row-label">${t('Carte per ripasso')}</div>
       ${seg('review-size', [10, 20, 30, 50], p.reviewSize)}
-      <div class="row-label">Mini ripasso dopo la risposta</div>
-      <div class="seg">${[['always', 'Sempre'], ['wrong', 'Se sbaglio'], ['manual', 'A richiesta']].map(([v, l]) => `<button class="${(p.peek || 'always') === v ? 'on' : ''}" data-action="peek" data-v="${v}">${l}</button>`).join('')}</div>
-      <label class="switch-row"><span>Suoni</span><input type="checkbox" data-change="sound" ${store.local.sound ? 'checked' : ''}><i></i></label>
-      <label class="switch-row"><span>Vibrazione</span><input type="checkbox" data-change="haptics" ${store.local.haptics ? 'checked' : ''}><i></i></label>
+      <div class="row-label">${t('Mini ripasso dopo la risposta')}</div>
+      <div class="seg">${[['always', 'Sempre'], ['wrong', 'Se sbaglio'], ['manual', 'A richiesta']].map(([v, l]) => `<button class="${(p.peek || 'always') === v ? 'on' : ''}" data-action="peek" data-v="${v}">${t(l)}</button>`).join('')}</div>
+      <label class="switch-row"><span>${t('Suoni')}</span><input type="checkbox" data-change="sound" ${store.local.sound ? 'checked' : ''}><i></i></label>
+      <label class="switch-row"><span>${t('Vibrazione')}</span><input type="checkbox" data-change="haptics" ${store.local.haptics ? 'checked' : ''}><i></i></label>
     </section>
 
     ${(() => {
       const ds = store.doubtList(), n = ds.filter((d) => !d.done).length;
       return `<section class="card">
-      <div class="card-title">${I.flag}<span>Dubbi sulle domande</span></div>
-      <p class="small muted">${ds.length ? `${plural(n, 'dubbio da chiarire', 'dubbi da chiarire')}${ds.length > n ? `, ${ds.length - n} risolti` : ''}.` : 'Durante un quiz tocca la bandierina in alto per segnalare una domanda che non ti convince.'}</p>
-      ${ds.length ? '<button class="btn ghost sm" data-action="nav-doubts">Vedi i dubbi</button>' : ''}
+      <div class="card-title">${I.flag}<span>${t('Dubbi sulle domande')}</span></div>
+      <p class="small muted">${ds.length ? `${plural(n, 'dubbio da chiarire', 'dubbi da chiarire')}${ds.length > n ? `, ${t('{n} risolti', { n: ds.length - n })}` : ''}.` : t('Durante un quiz tocca la bandierina in alto per segnalare una domanda che non ti convince.')}</p>
+      ${ds.length ? `<button class="btn ghost sm" data-action="nav-doubts">${t('Vedi i dubbi')}</button>` : ''}
     </section>`;
     })()}
 
     <section class="card">
-      <div class="card-title">${I.sync}<span>Sincronizzazione</span></div>
+      <div class="card-title">${I.sync}<span>${t('Sincronizzazione')}</span></div>
       ${sync.isConfigured() ? `
-        <p class="small">Collegato come <b>${esc(store.local.ghUser || 'GitHub')}</b>. Ultima sincronizzazione: ${last}.</p>
+        <p class="small">${t('Collegato come <b>{user}</b>. Ultima sincronizzazione: {last}.', { user: esc(store.local.ghUser || 'GitHub'), last })}</p>
         ${syncStatus.error ? `<p class="small error">${esc(syncStatus.error)}</p>` : ''}
         <div class="btn-row">
-          <button class="btn primary sm" data-action="sync-now" ${syncStatus.busy ? 'disabled' : ''}>${syncStatus.busy ? 'Sincronizzo…' : 'Sincronizza ora'}</button>
-          <button class="btn ghost sm" data-action="sync-off">Scollega</button>
+          <button class="btn primary sm" data-action="sync-now" ${syncStatus.busy ? 'disabled' : ''}>${syncStatus.busy ? t('Sincronizzo…') : t('Sincronizza ora')}</button>
+          <button class="btn ghost sm" data-action="sync-off">${t('Scollega')}</button>
         </div>` : `
-        <p class="small">Stessi progressi su telefono e computer, salvati in un file privato sul tuo GitHub.</p>
+        <p class="small">${t('Stessi progressi su telefono e computer, salvati in un file privato sul tuo GitHub.')}</p>
         <ol class="steps small">
-          <li>Apri <a href="https://github.com/settings/tokens/new?scopes=gist&description=urorep" target="_blank" rel="noopener">questa pagina di GitHub</a> (già impostata con il solo permesso <b>gist</b>).</li>
-          <li>Scegli la scadenza (es. "No expiration"), premi <b>Generate token</b> e copia il codice.</li>
-          <li>Incollalo qui sotto. Ripeti su ogni dispositivo con lo stesso codice.</li>
+          <li>${t('Apri <a href="{url}" target="_blank" rel="noopener">questa pagina di GitHub</a> (già impostata con il solo permesso <b>gist</b>).', { url: 'https://github.com/settings/tokens/new?scopes=gist&description=urorep' })}</li>
+          <li>${t('Scegli la scadenza (es. "No expiration"), premi <b>Generate token</b> e copia il codice.')}</li>
+          <li>${t('Incollalo qui sotto. Ripeti su ogni dispositivo con lo stesso codice.')}</li>
         </ol>
         <input id="gh-token" class="text-input" type="password" autocomplete="off" placeholder="ghp_…">
-        <button class="btn primary sm" data-action="sync-on">Collega</button>`}
+        <button class="btn primary sm" data-action="sync-on">${t('Collega')}</button>`}
     </section>
 
     <section class="card">
-      <div class="card-title">${I.book}<span>Quiz importati</span></div>
-      <p class="small muted">I quiz preparati da Claude compaiono da soli. Qui puoi aggiungere un file .json ricevuto a parte.</p>
-      ${imported.length ? `<ul class="deck-list">${imported.map(({ deck }) => `<li><span><b>${esc(deck.title)}</b><small>${esc(deck.topic)} · ${plural(deck.lessons.reduce((a, l) => a + l.cards.length, 0), 'carta', 'carte')}</small></span><button class="link danger" data-action="remove-deck" data-id="${esc(deck.id)}">Rimuovi</button></li>`).join('')}</ul>` : ''}
+      <div class="card-title">${I.book}<span>${t('Quiz importati')}</span></div>
+      <p class="small muted">${t('I quiz preparati da Claude compaiono da soli. Qui puoi aggiungere un file .json ricevuto a parte.')}</p>
+      ${imported.length ? `<ul class="deck-list">${imported.map(({ deck }) => `<li><span><b>${esc(deck.title)}</b><small>${esc(deck.topic)} · ${plural(deck.lessons.reduce((a, l) => a + l.cards.length, 0), 'carta', 'carte')}</small></span><button class="link danger" data-action="remove-deck" data-id="${esc(deck.id)}">${t('Rimuovi')}</button></li>`).join('')}</ul>` : ''}
       <input type="file" id="deck-file" accept=".json,application/json" multiple hidden data-change="import-deck">
-      <button class="btn ghost sm" data-action="pick-file" data-for="deck-file">Importa file di quiz</button>
+      <button class="btn ghost sm" data-action="pick-file" data-for="deck-file">${t('Importa file di quiz')}</button>
     </section>
 
     <section class="card">
-      <div class="card-title">${I.cards}<span>Backup</span></div>
-      <p class="small muted">Salva o ripristina progressi e quiz importati (il ripristino unisce, non cancella).</p>
+      <div class="card-title">${I.cards}<span>${t('Backup')}</span></div>
+      <p class="small muted">${t('Salva o ripristina progressi e quiz importati (il ripristino unisce, non cancella).')}</p>
       <input type="file" id="backup-file" accept=".json,application/json" hidden data-change="restore">
       <div class="btn-row">
-        <button class="btn ghost sm" data-action="export">Esporta backup</button>
-        <button class="btn ghost sm" data-action="pick-file" data-for="backup-file">Ripristina</button>
+        <button class="btn ghost sm" data-action="export">${t('Esporta backup')}</button>
+        <button class="btn ghost sm" data-action="pick-file" data-for="backup-file">${t('Ripristina')}</button>
       </div>
     </section>
 
     ${store.local.vaultKey ? `<section class="card">
-      <div class="card-title">${I.lock}<span>Accesso</span></div>
-      <p class="small muted">Questo dispositivo ricorda la password. Se lo presti o lo cambi, puoi farla dimenticare: i progressi restano salvati.</p>
-      <button class="btn ghost sm" data-action="lock">Dimentica la password qui</button>
+      <div class="card-title">${I.lock}<span>${t('Accesso')}</span></div>
+      <p class="small muted">${t('Questo dispositivo ricorda la password. Se lo presti o lo cambi, puoi farla dimenticare: i progressi restano salvati.')}</p>
+      <button class="btn ghost sm" data-action="lock">${t('Dimentica la password qui')}</button>
     </section>` : ''}
 
     ${isStandalone() ? '' : `<section class="card">
-      <div class="card-title">${I.home}<span>Installa sul telefono</span></div>
-      ${installPrompt ? `<button class="btn primary sm" data-action="install">Installa urorep</button>` : ios
-        ? `<p class="small">In Safari tocca <b>Condividi</b> (il quadrato con la freccia) e poi <b>Aggiungi alla schermata Home</b>.</p>`
-        : `<p class="small">Nel menu del browser (⋮) scegli <b>Installa app</b> o <b>Aggiungi a schermata Home</b>.</p>`}
+      <div class="card-title">${I.home}<span>${t('Installa sul telefono')}</span></div>
+      ${installPrompt ? `<button class="btn primary sm" data-action="install">${t('Installa urorep')}</button>` : ios
+        ? `<p class="small">${t('In Safari tocca <b>Condividi</b> (il quadrato con la freccia) e poi <b>Aggiungi alla schermata Home</b>.')}</p>`
+        : `<p class="small">${t('Nel menu del browser (⋮) scegli <b>Installa app</b> o <b>Aggiungi a schermata Home</b>.')}</p>`}
     </section>`}
 
     <p class="muted small center">urorep ${VERSION}</p>
@@ -1209,8 +1227,13 @@ const actions = {
   'zoom-toggle': (el, e) => { e.stopPropagation(); zoom.big = !zoom.big; render(); },
   'zoom-bg': (el, e) => { if (e.target === el) { zoom = null; render(); } },
   'zoom-close': () => { zoom = null; render(); },
+  lang: (el) => {
+    setLang(el.dataset.v);
+    render();
+    if (!locked) loadRemoteDecks();
+  },
   peek: (el) => { store.setPref('peek', el.dataset.v); render(); backgroundSync(); },
-  lock: () => { if (confirm('Dimenticare la password su questo dispositivo? Per rientrare dovrai inserirla di nuovo.')) { lockDevice(); route = { name: 'home' }; render(); } },
+  lock: () => { if (confirm(t('Dimenticare la password su questo dispositivo? Per rientrare dovrai inserirla di nuovo.'))) { lockDevice(); route = { name: 'home' }; render(); } },
   grade: (el) => grade(Number(el.dataset.g)),
   doubt: () => openDoubt(session.queue[session.pos].key),
   'doubt-edit': (el) => openDoubt(el.dataset.key),
@@ -1220,29 +1243,29 @@ const actions = {
     const had = !!store.getDoubt(doubtSheet.key);
     store.setDoubt(doubtSheet.key, note);
     doubtSheet = null;
-    toast(had ? 'Dubbio aggiornato' : 'Dubbio salvato');
+    toast(had ? t('Dubbio aggiornato') : t('Dubbio salvato'));
     render(); backgroundSync();
   },
   'doubt-remove': () => {
-    if (!confirm('Eliminare questo dubbio?')) return;
+    if (!confirm(t('Eliminare questo dubbio?'))) return;
     store.removeDoubt(doubtSheet.key); doubtSheet = null; render(); backgroundSync();
   },
   'doubt-done': (el) => { store.setDoubtDone(el.dataset.key, !!el.dataset.v); render(); backgroundSync(); },
-  'doubt-delete': (el) => { if (confirm('Eliminare questo dubbio?')) { store.removeDoubt(el.dataset.key); render(); backgroundSync(); } },
+  'doubt-delete': (el) => { if (confirm(t('Eliminare questo dubbio?'))) { store.removeDoubt(el.dataset.key); render(); backgroundSync(); } },
   'nav-doubts': () => go({ name: 'doubts', back: { ...route } }),
   'doubts-copy': async () => {
     const list = store.doubtList().filter((d) => !d.done).sort((a, b) => a.ts - b.ts);
-    toast(await copyText(doubtsText(list)) ? 'Copiato: incollalo nella chat con Claude' : 'Copia non riuscita');
+    toast(await copyText(doubtsText(list)) ? t('Copiato: incollalo nella chat con Claude') : t('Copia non riuscita'));
   },
   quit: () => {
-    if (session.doneCount === 0 || confirm('Vuoi uscire? Le risposte già date restano salvate.')) { session = null; doubtSheet = null; render(); backgroundSync(); }
+    if (session.doneCount === 0 || confirm(t('Vuoi uscire? Le risposte già date restano salvate.'))) { session = null; doubtSheet = null; render(); backgroundSync(); }
   },
   'summary-done': () => { session = null; doubtSheet = null; render(); window.scrollTo(0, 0); },
   goal: (el) => { store.setPref('goal', Number(el.dataset.v)); render(); backgroundSync(); },
   'review-size': (el) => { store.setPref('reviewSize', Number(el.dataset.v)); render(); backgroundSync(); },
   'sync-on': async () => {
     const token = document.getElementById('gh-token').value.trim();
-    if (!token) { toast('Incolla prima il codice.'); return; }
+    if (!token) { toast(t('Incolla prima il codice.')); return; }
     syncStatus = { busy: true, error: null };
     try {
       const login = await sync.validateToken(token);
@@ -1251,19 +1274,19 @@ const actions = {
       store.saveLocal();
       await sync.sync();
       syncStatus = { busy: false, error: null };
-      toast('Sincronizzazione attiva!');
+      toast(t('Sincronizzazione attiva!'));
     } catch (e) {
       syncStatus = { busy: false, error: null };
       toast(e.message);
     }
     render();
   },
-  'sync-now': async () => { await backgroundSync(); toast(syncStatus.error ? 'Sincronizzazione non riuscita' : 'Sincronizzato'); },
-  'sync-off': () => { if (confirm('Scollegare questo dispositivo? I progressi restano qui e su GitHub.')) { sync.disconnect(); render(); } },
+  'sync-now': async () => { await backgroundSync(); toast(syncStatus.error ? t('Sincronizzazione non riuscita') : t('Sincronizzato')); },
+  'sync-off': () => { if (confirm(t('Scollegare questo dispositivo? I progressi restano qui e su GitHub.'))) { sync.disconnect(); render(); } },
   'pick-file': (el) => document.getElementById(el.dataset.for).click(),
   'remove-deck': (el) => {
     const d = store.imported.decks[el.dataset.id];
-    if (d && confirm(`Rimuovere "${d.deck.title}"? I progressi delle sue carte restano salvati.`)) { store.removeImported(el.dataset.id); render(); backgroundSync(); }
+    if (d && confirm(t('Rimuovere "{title}"? I progressi delle sue carte restano salvati.', { title: d.deck.title }))) { store.removeImported(el.dataset.id); render(); backgroundSync(); }
   },
   export: () => download(`urorep-backup-${store.dayKey()}.json`, { app: 'urorep', exported: new Date().toISOString(), state: store.state, imported: store.imported }),
   install: async () => { if (!installPrompt) return; installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; render(); },
@@ -1280,7 +1303,7 @@ const changes = {
         const list = Array.isArray(data) ? data : Array.isArray(data.decks) ? data.decks : [data];
         for (const d of list) { store.importDeck(validateDeck(d)); ok++; }
       } catch (e) {
-        alert(`"${file.name}" non importato: ${e.message}`);
+        alert(t('"{file}" non importato: {msg}', { file: file.name, msg: e.message }));
       }
     }
     el.value = '';
@@ -1292,14 +1315,14 @@ const changes = {
     if (!file) return;
     try {
       const data = await readJSONFile(file);
-      if (!data.state) throw new Error('non è un backup di urorep');
+      if (!data.state) throw new Error(t('non è un backup di urorep'));
       store.replaceState(store.mergeState(store.state, data.state));
       if (data.imported) store.replaceImported(store.mergeImported(store.imported, data.imported));
-      toast('Backup ripristinato');
+      toast(t('Backup ripristinato'));
       render();
       backgroundSync();
     } catch (e) {
-      alert('Ripristino non riuscito: ' + e.message);
+      alert(t('Ripristino non riuscito: ') + e.message);
     }
   },
 };
@@ -1393,6 +1416,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------------------------------------------------------------- avvio
+setLang(lang);
 render();
 loadRemoteDecks().then(backgroundSync);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {

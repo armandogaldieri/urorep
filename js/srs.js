@@ -1,6 +1,7 @@
 // Ripetizione spaziata (variante semplificata di SM-2).
 // Voti: 0 = non sapevo, 1 = difficile, 2 = bene, 3 = facile.
 import { DAY, dayStart } from './store.js';
+import { t } from './i18n.js';
 
 const RELEARN_MS = 10 * 60 * 1000;
 
@@ -40,10 +41,9 @@ export function schedule(c, grade, now = Date.now()) {
 
 export function formatInterval(days) {
   if (days <= 0) return '10 min';
-  if (days === 1) return '1 g';
-  if (days < 30) return `${days} g`;
-  if (days < 365) { const m = Math.round(days / 30); return m === 1 ? '1 mese' : `${m} mesi`; }
-  return `${(days / 365).toFixed(1)} anni`;
+  if (days < 30) return t('{n} g', { n: days });
+  if (days < 365) { const m = Math.round(days / 30); return m === 1 ? t('1 mese') : t('{n} mesi', { n: m }); }
+  return t('{n} anni', { n: (days / 365).toFixed(1) });
 }
 
 export function isDue(c, now = Date.now()) {
