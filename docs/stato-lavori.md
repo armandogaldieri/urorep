@@ -1,4 +1,4 @@
-# Stato dei lavori (aggiornato al 19/12/2026)
+# Stato dei lavori (aggiornato al 22/12/2026)
 
 Note di passaggio tra sessioni. Leggile all'inizio di ogni sessione e aggiornale quando chiudi un lavoro.
 
@@ -76,4 +76,8 @@ Prima di ogni mazzo: chiedere all'utente conferma di category/topic se diversi d
 
 ## Versione inglese (21/12/2026)
 - FATTO: interfaccia completa in inglese (`js/i18n.js`, scelta in Impostazioni → Lingua o dalla schermata password), supporto a `decks-src/en/` in vault e validatore, v1.6.0 / cache v8. Tradotto il mazzo `benvenuto`.
-- DA FARE: tradurre gli altri 16 mazzi (~1900 carte), uno alla volta, validando ciascuno (`node tools/validate-decks.mjs`). Ricordarsi di aggiornare le traduzioni quando si correggono carte italiane.
+- FATTO (22/12/2026): tradotti in inglese **tutti i 16 mazzi** (`decks-src/en/`, 2307 carte e schede), validati e cifrati. Argomenti inglesi comuni: Prostate, Bladder, Upper urinary tract, Kidney and ureter, Abdomen and retroperitoneum, Penis and scrotum, Surgical basics, TURBT, Robotic radical prostatectomy, TURP and HoLEP, Cystectomy, Nephrectomy, Hydrocele, varicocele and orchiectomy (devono restare identici tra mazzi dello stesso argomento).
+- Ortografia: **americana** per i mazzi dai libri (Campbell, Hinman, Glenn), **britannica** per le EAU (come il testo originale, anche -ise: "randomised", "localised"). Nei cloze sono accettate entrambe le grafie.
+- Controlli fatti: numeri identici all'italiano in ogni carta/scheda (virgola decimale → punto), nessun distrattore uguale alla risposta, anteprima nell'app in inglese. Alcuni cloze sono stati riformulati per la grammatica inglese (stesso concetto, stessi id).
+- Quando si corregge una carta italiana, **correggere anche `decks-src/en/<id>.json`** (stesso id) e rivalidare.
+- Possibili ritocchi all'italiano segnalati durante la traduzione (non ancora fatti): `chir-turp-holep` c69 "Collins" → "Collings" (come in r19); `chir-rarp` c30 cloze "dilatatore a {{palloncino}}" con distrattori che non si leggono bene nella frase; `anat-rene-uretere` c8 distrattore "chiusa su tutti i lati" poco coerente con la frase.
